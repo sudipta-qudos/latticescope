@@ -173,7 +173,14 @@ def run(cfg: Config, feed_dir: str | None = None, force: bool = False, use_llm: 
         else:
             if i:
                 time.sleep(feeds.POLITE_DELAY)
-            xml = feeds.fetch_rss(cat)
+            try:
+                xml = feeds.fetch_rss(cat)
+            except Exception as e:  # noqa: BLE001
+                log.error("Could not fetch the %s feed: %s", cat, e)
+                print(f"::warning::Could not reach arXiv for {cat} ({e}). The site was "
+                      "rebuilt from the archive; the next scheduled run will try again.")
+                aggregate.rebuild(cfg, use_llm=use_llm)
+                return None
         _, items = feeds.parse_rss(xml, cat)
         items_by_feed[cat] = items
         log.info("%-8s %3d items", cat, len(items))
@@ -208,27 +215,46 @@ def run(cfg: Config, feed_dir: str | None = None, force: bool = False, use_llm: 
 
 def backfill(cfg: Config, days: int, backend_name: str | None = None) -> None:
     """Approximate history from the arXiv API (grouped by submission date) so
-    that Trends and Followed Authors are useful from day one. No AI summaries."""
+    that Trends and Followed Authors are useful from day one. No AI summaries.
+
+    Asks arXiv for one week at a time with long pauses. If arXiv still refuses
+    (it rate-limits shared cloud machines), it stops quietly and keeps whatever
+    it already has: the history is a nice-to-have and must never block the
+    daily update."""
     seeds = load_seeds(cfg, offline=False)
     backend = get_backend(backend_name or cfg.get("semantic", "backend", default="fastembed"),
                           cfg.get("semantic", "model"))
     today = dt.date.today()
-    for k in range(days, 0, -1):
-        d = today - dt.timedelta(days=k)
-        path = cfg.data_dir / "days" / f"{d.isoformat()}.json"
-        if path.exists():
-            continue
-        items_by_feed = {}
-        for cat in cfg.categories:
-            recs = feeds.fetch_submitted_on(cat, d)
-            time.sleep(feeds.POLITE_DELAY)
-            items_by_feed[cat] = [dict(r, feed=cat, date=d.isoformat(),
-                                       announce="new" if r.get("primary") == cat else "cross")
-                                  for r in recs]
-        if not any(items_by_feed.values()):
-            continue
-        day = process_day(cfg, items_by_feed, d.isoformat(), "backfill", backend, seeds, False)
-        _write_json(path, day)
-        log.info("Backfilled %s (%d papers kept)", d, len(day["papers"]))
+    start = today - dt.timedelta(days=days)
+    written = 0
+    week_start = start
+    while week_start < today:
+        week_end = min(week_start + dt.timedelta(days=6), today - dt.timedelta(days=1))
+        by_day: dict[str, dict[str, list[dict]]] = {}
+        try:
+            for cat in cfg.categories:
+                recs = feeds.fetch_submitted_between(cat, week_start, week_end)
+                time.sleep(15)
+                for r in recs:
+                    d = r.get("published") or week_start.isoformat()
+                    by_day.setdefault(d, {c: [] for c in cfg.categories})[cat].append(
+                        dict(r, feed=cat, date=d,
+                             announce="new" if r.get("primary") == cat else "cross"))
+        except Exception as e:  # noqa: BLE001
+            log.warning("arXiv refused the history request (%s). Keeping the %d days "
+                        "already filled in; the daily update continues normally.", e, written)
+            print(f"::warning::History backfill stopped early: arXiv said {e}. "
+                  "Not a problem for the daily update; you can try the backfill again another day.")
+            break
+        for d, items_by_feed in sorted(by_day.items()):
+            path = cfg.data_dir / "days" / f"{d}.json"
+            if path.exists() or not any(items_by_feed.values()):
+                continue
+            day = process_day(cfg, items_by_feed, d, "backfill", backend, seeds, False)
+            _write_json(path, day)
+            written += 1
+        log.info("Backfilled %s to %s", week_start, week_end)
+        week_start = week_end + dt.timedelta(days=1)
+    log.info("Backfill finished: %d days added", written)
     aggregate.rebuild(cfg, use_llm=False)
 

@@ -56,6 +56,7 @@ jobs:
 
       - name: Backfill history (manual runs only)
         if: github.event_name == 'workflow_dispatch' && inputs.backfill_days != '0'
+        continue-on-error: true
         run: python -m latticescope backfill --days ${{ inputs.backfill_days }}
 
       - name: Fetch, score and archive today's announcement

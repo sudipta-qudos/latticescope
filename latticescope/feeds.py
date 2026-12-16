@@ -6,6 +6,7 @@ import email.utils
 import logging
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -23,17 +24,33 @@ _ID_RE = re.compile(r"(\d{4}\.\d{4,5}|[a-z\-]+(?:\.[A-Z]{2})?/\d{7})(v\d+)?")
 _ANN_RE = re.compile(r"Announce Type:\s*([a-z\-]+)", re.I)
 
 
-def http_get(url: str, retries: int = 3, timeout: int = 60) -> bytes:
+def http_get(url: str, retries: int = 4, timeout: int = 60) -> bytes:
+    """GET with retries. When arXiv answers 429/503 ("too many requests" /
+    "busy"), wait as long as it asks (Retry-After) or back off 30, 60, 120 s."""
     last = None
     for attempt in range(retries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
+        except urllib.error.HTTPError as e:
+            last = e
+            wait = 5 * (attempt + 1)
+            if e.code in (429, 503):
+                try:
+                    wait = int(e.headers.get("Retry-After", ""))
+                except (TypeError, ValueError):
+                    wait = 30 * 2 ** attempt
+                wait = max(10, min(wait, 300))
+            log.warning("GET %s failed (%s), attempt %d/%d; waiting %ds",
+                        url, e, attempt + 1, retries, wait)
         except Exception as e:  # noqa: BLE001
             last = e
-            log.warning("GET %s failed (%s), attempt %d/%d", url, e, attempt + 1, retries)
-            time.sleep(5 * (attempt + 1))
+            wait = 5 * (attempt + 1)
+            log.warning("GET %s failed (%s), attempt %d/%d; waiting %ds",
+                        url, e, attempt + 1, retries, wait)
+        if attempt < retries - 1:
+            time.sleep(wait)
     raise RuntimeError(f"Could not fetch {url}: {last}")
 
 
@@ -167,11 +184,13 @@ def fetch_by_ids(ids: list[str]) -> list[dict]:
     return _parse_atom(http_get(f"{API_URL}?{q}"))
 
 
-def fetch_submitted_on(category: str, day: dt.date, page_size: int = 500) -> list[dict]:
-    """All papers listing `category` that were submitted on `day` (approximation
-    of one announcement, used only for backfilling trends)."""
-    d = day.strftime("%Y%m%d")
-    query = f"cat:{category} AND submittedDate:[{d}0000 TO {d}2359]"
+def fetch_submitted_between(category: str, first: dt.date, last: dt.date,
+                            page_size: int = 1000) -> list[dict]:
+    """All papers listing `category` submitted between two dates (inclusive).
+    Used only for backfilling history, one request per week to stay well
+    inside arXiv's rate limits."""
+    a, b = first.strftime("%Y%m%d"), last.strftime("%Y%m%d")
+    query = f"cat:{category} AND submittedDate:[{a}0000 TO {b}2359]"
     out, start = [], 0
     while True:
         q = urllib.parse.urlencode({
