@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LatticeScope</title>
+<meta name="description" content="Daily hep-lat arXiv reading for lattice QCD, ranked for one researcher.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg stroke='%2318212B' stroke-width='1.6'%3E%3Cpath d='M8 4v24M16 4v24M24 4v24M4 8h24M4 16h24M4 24h24'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23A3214F'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="style.css">
+<script>
+  // apply the saved theme before first paint
+  try {
+    var s = JSON.parse(localStorage.getItem("ls.settings") || "{}");
+    if (s.theme === "light" || s.theme === "dark") document.documentElement.dataset.theme = s.theme;
+  } catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+  <aside class="side" aria-label="Sections">
+    <a class="brand" href="#/digest" aria-label="LatticeScope home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><g><path d="M8 3v26M16 3v26M24 3v26M3 8h26M3 16h26M3 24h26"/></g><circle cx="16" cy="16" r="4.5"/></svg>
+      <span>LatticeScope</span>
+    </a>
+    <nav>
+      <ul class="nav" id="nav">
+        <li><a href="#/digest" data-route="digest"><span class="em" aria-hidden="true">🏠</span>Daily Digest</a></li>
+        <li><a href="#/foryou" data-route="foryou"><span class="em" aria-hidden="true">🎯</span>Recommended for Me</a></li>
+        <!-- one entry per category in config.yaml, inserted by app.js -->
+        <li class="gap" id="nav-after-cats"><a href="#/authors" data-route="authors"><span class="em" aria-hidden="true">👥</span>Followed Authors</a></li>
+        <li><a href="#/revised" data-route="revised"><span class="em" aria-hidden="true">🔄</span>Revised Papers</a></li>
+        <li><a href="#/library" data-route="library"><span class="em" aria-hidden="true">📚</span>My Library<span class="count" data-count="library"></span></a></li>
+        <li class="gap"><a href="#/trends" data-route="trends"><span class="em" aria-hidden="true">📈</span>Research Trends</a></li>
+        <li><a href="#/weekly" data-route="weekly"><span class="em" aria-hidden="true">📅</span>Weekly Briefing</a></li>
+        <li class="gap"><a href="#/settings" data-route="settings"><span class="em" aria-hidden="true">⚙️</span>Settings</a></li>
+      </ul>
+    </nav>
+    <p class="side-foot" id="side-foot"></p>
+  </aside>
+  <main id="main" tabindex="-1">
+    <div id="demo-banner" class="demo-banner" hidden></div>
+    <div id="view" aria-live="polite"></div>
+  </main>
+</div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/auto-render.min.js"></script>
+<script defer src="app.js"></script>
+</body>
+</html>

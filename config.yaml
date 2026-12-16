@@ -1,0 +1,382 @@
+# LatticeScope configuration
+# ---------------------------------------------------------------------------
+# Edit this file to change what LatticeScope watches and how it ranks papers.
+# Every run of the daily workflow reads it fresh; nothing else needs changing.
+
+profile:
+  name: Santu Mondal
+  # Short description of your research. Used for the "why this matters to you"
+  # line in AI summaries and as an extra semantic-similarity anchor.
+  summary: >
+    Lattice QCD at finite temperature with (2+1)-flavor HISQ staggered quarks:
+    chiral-spin symmetry from spatial meson screening correlators, baryon
+    screening masses, chiral symmetry restoration, and normalizing-flow /
+    learned-generating-functional variance reduction for noisy hot-QCD
+    observables. Also develops Python (pybind11) bindings for SIMULATeQCD.
+  # Your own name as it appears on arXiv; your papers get a "You" marker.
+  self_names: ["Santu Mondal"]
+
+# ---------------------------------------------------------------------------
+# Monitored arXiv category: hep-lat only. Every paper is displayed and
+# ranked for your work.
+categories:
+  hep-lat:
+    label: hep-lat
+    priority: primary
+    mode: all
+    emoji: "⚛️"
+
+# ---------------------------------------------------------------------------
+# Context word lists. A topic with `needs_context: X` only counts when the
+# title/abstract also contains at least one word from list X. This keeps broad
+# terms ("generative model", "effective field theory") from flooding the page.
+contexts:
+  physics: [lattice, "field theor", gauge, qcd, physic, boltzmann, ising,
+            "partition function", "statistical mechanic", "many-body",
+            "spin system", "spin model", molecular, "monte carlo", quantum chromo]
+  qcd: [qcd, quark, gluon, hadron, chiral, lattice, "heavy-ion", "heavy ion",
+        "strong interaction"]
+  hot_qcd: [temperature, thermal, "hot ", "finite-t", crossover, deconfin,
+            "quark-gluon", qgp, "heavy-ion", "heavy ion", "hadron resonance gas",
+            "chemical potential", "phase diagram", "dense quark", "dense qcd",
+            "pseudocritical", "critical end"]
+  lattice_ctx: [lattice, gauge, "field theor", qcd, "yang-mills"]
+  mc_rescue: ["monte carlo", mcmc, "markov chain", lattice, "importance sampling",
+              boltzmann, "path integral", "expectation value"]
+
+# ---------------------------------------------------------------------------
+# Topics. Keyword syntax:
+#   "word"   matches the word or phrase (plural -s/-es allowed), case-insensitive
+#   "word*"  matches any word starting with that prefix
+# weight: importance in the personal ranking (1 = normal, 3 = top priority)
+topics:
+
+  # ---- Core research ------------------------------------------------------
+  chiral_spin:
+    label: Chiral-spin symmetry
+    weight: 3
+    keywords: ["chiral-spin", "chiral spin", "su(2)_cs", "su(2)cs", "su(4) symmetr*",
+               "chiral spin symmetr*", "stringy fluid"]
+    exclude: ["spin liquid"]          # condensed-matter false friend
+    exclude_rescue: [qcd, quark, lattice qcd, hadron]
+    description: >
+      Chiral-spin SU(2)_CS and SU(4) symmetry in hot QCD, emergent symmetries of
+      spatial meson correlators above the chiral crossover.
+
+  screening:
+    label: Screening masses & correlators
+    weight: 3
+    keywords: ["screening mass*", "screening correlator*", "spatial correlator*",
+               "spatial meson correlator*", "spatial correlation function*",
+               "meson screening", "spatial string tension"]
+    description: >
+      Meson and baryon screening masses and spatial correlation functions in
+      lattice QCD at finite temperature.
+
+  baryon_screening:
+    label: Baryons at finite T
+    weight: 2.5
+    keywords: ["baryon screening", "nucleon screening", "parity doubl*",
+               "parity partner*", "baryon correlator*", "nucleon correlator*",
+               "baryons at finite temperature"]
+    description: >
+      Baryon screening masses, nucleon parity partners and parity doubling at
+      finite temperature from lattice QCD.
+
+  hisq:
+    label: HISQ / staggered
+    weight: 2
+    keywords: ["hisq", "highly improved staggered", "staggered fermion*",
+               "staggered quark*", "taste splitting*", "taste symmetr*",
+               "rooted staggered"]
+    description: >
+      Highly improved staggered quark (HISQ) action, staggered fermions and
+      taste symmetry in lattice QCD simulations.
+
+  software:
+    label: Lattice software & GPUs
+    weight: 1
+    keywords: ["simulateqcd", "quda", "pybind*", "python interface", "python binding*",
+               "gpu", "software package", "lattice qcd code*", "grid library"]
+    description: >
+      Lattice QCD software frameworks, GPU code (SIMULATeQCD, QUDA, Grid) and
+      Python interfaces.
+
+
+  # ---- Hot & dense QCD ----------------------------------------------------
+  finite_t:
+    label: Finite-temperature QCD
+    weight: 2
+    keywords: ["finite temperature", "finite-temperature", "high temperature qcd",
+               "hot qcd", "thermal qcd", "qcd thermodynamic*", "pseudocritical",
+               "crossover temperature", "deconfinement", "polyakov loop*"]
+    description: >
+      QCD at finite temperature: thermodynamics, the chiral crossover,
+      deconfinement and the pseudocritical temperature.
+
+  finite_density:
+    label: Finite-density QCD
+    weight: 2
+    keywords: ["finite density", "finite baryon density", "baryon chemical potential",
+               "quark chemical potential", "isospin chemical potential",
+               "imaginary chemical potential", "sign problem", "dense qcd",
+               "dense quark matter", "color superconduct*", "colour superconduct*"]
+    description: >
+      QCD at nonzero baryon or isospin chemical potential, the sign problem and
+      dense quark matter.
+
+  phase_diagram:
+    label: QCD phase diagram
+    weight: 2
+    keywords: ["qcd phase diagram", "phase diagram of qcd", "columbia plot",
+               "critical end point", "critical endpoint", "qcd critical point",
+               "nambu-jona-lasinio", "njl model", "pnjl", "quark-meson model"]
+    description: >
+      The QCD phase diagram in temperature and chemical potential, the critical
+      end point and effective models of the chiral transition.
+
+  chiral_restoration:
+    label: Chiral symmetry restoration
+    weight: 2.5
+    keywords: ["chiral symmetry restoration", "restoration of chiral symmetr*",
+               "chiral transition", "chiral crossover", "chiral condensate",
+               "u(1)_a", "u(1)a", "axial anomaly", "axial u(1)", "chiral phase transition"]
+    description: >
+      Restoration of chiral symmetry at high temperature, the chiral condensate,
+      the axial U(1)_A anomaly and the chiral phase transition.
+
+  qgp:
+    label: Quark-gluon plasma
+    weight: 1
+    keywords: ["quark-gluon plasma", "quark gluon plasma", "qgp", "deconfined matter"]
+    description: >
+      Properties of the quark-gluon plasma: transport, spectral functions and
+      deconfined QCD matter.
+
+  eos:
+    label: QCD equation of state
+    weight: 1.5
+    keywords: ["qcd equation of state", "hadron resonance gas", "trace anomaly",
+               "interaction measure", "equation of state"]
+    needs_context_for: ["equation of state"]   # only this keyword needs context
+    needs_context: hot_qcd
+    description: >
+      The QCD equation of state at finite temperature and density, the hadron
+      resonance gas and the trace anomaly.
+
+  fluctuations:
+    label: Conserved-charge fluctuations
+    weight: 2
+    keywords: ["conserved charge fluctuation*", "net-baryon", "net baryon",
+               "net-proton", "net proton", "baryon number fluctuation*",
+               "charge fluctuation*", "higher-order fluctuation*", "cumulant*",
+               "susceptibilit*"]
+    needs_context_for: ["cumulant*", "susceptibilit*", "charge fluctuation*"]
+    needs_context: hot_qcd
+    description: >
+      Fluctuations and cumulants of conserved charges, baryon number
+      susceptibilities and their relation to the QCD critical point.
+
+  eft_hot:
+    label: EFTs for hot/dense QCD
+    weight: 1.5
+    keywords: ["hard thermal loop*", "htl", "eqcd", "dimensional reduction",
+               "dimensionally reduced", "effective field theor*", "effective theor*",
+               "chiral perturbation theor*", "functional renormalization group",
+               "functional renormalisation group"]
+    needs_context_for: ["effective field theor*", "effective theor*",
+                        "chiral perturbation theor*", "functional renormalization group",
+                        "functional renormalisation group"]
+    needs_context: hot_qcd
+    description: >
+      Effective field theories for hot and dense QCD: hard thermal loops,
+      dimensionally reduced EQCD, chiral effective theory at finite temperature.
+
+  critical:
+    label: Critical phenomena
+    weight: 1.5
+    keywords: ["o(4) universality", "o(4) scaling", "o(n) model*", "chiral critical",
+               "magnetic equation of state", "universal scaling", "critical phenomena",
+               "critical exponent*", "universality class*", "critical point",
+               "scaling function*"]
+    needs_context_for: ["critical phenomena", "critical exponent*",
+                        "universality class*", "critical point", "scaling function*"]
+    needs_context: qcd
+    description: >
+      Critical phenomena near the QCD chiral transition: O(4) and Z(2)
+      universality, critical exponents and scaling functions.
+
+  # ---- Machine learning for sampling --------------------------------------
+  normalizing_flows:
+    label: Normalizing flows
+    weight: 2.5
+    keywords: ["normalizing flow*", "normalising flow*", "flow-based generative",
+               "flow-based sampl*", "flow-based model*", "coupling layer*",
+               "continuous normalizing flow*", "trivializing map*", "flow matching"]
+    description: >
+      Normalizing flows and flow-based generative models used for sampling,
+      density estimation and trivializing maps in lattice field theory.
+
+  generative_models:
+    label: Generative models
+    weight: 1
+    keywords: ["generative model*", "generative modelling", "generative modeling",
+               "variational autoencoder*", "autoregressive model*"]
+    needs_context: physics
+    description: >
+      Deep generative models applied to physics: sampling Boltzmann
+      distributions and field configurations.
+
+  variance_reduction:
+    label: Variance reduction
+    weight: 2.5
+    keywords: ["variance reduction", "variance-reduc*", "variance reduced",
+               "noise reduction", "signal-to-noise", "generating functional"]
+    exclude: ["stochastic gradient", "sgd", "svrg", "saga", "policy gradient",
+              "finite-sum", "federated"]
+    exclude_rescue: mc_rescue
+    description: >
+      Variance reduction for Monte Carlo estimators of expectation values,
+      improving the signal-to-noise ratio of noisy observables.
+
+  control_variates:
+    label: Control variates
+    weight: 2.5
+    keywords: ["control variate*", "control functional*", "zero-variance",
+               "stein estimator*", "stein operator*"]
+    description: >
+      Control variates and control functionals for Monte Carlo integration and
+      MCMC estimators.
+
+  mc_sampling:
+    label: Monte Carlo sampling
+    weight: 1
+    keywords: ["markov chain monte carlo", "mcmc", "hamiltonian monte carlo",
+               "hybrid monte carlo", "langevin", "sequential monte carlo",
+               "metropolis", "monte carlo sampl*", "parallel tempering"]
+    description: >
+      Markov chain Monte Carlo and related sampling algorithms such as HMC,
+      Langevin dynamics and sequential Monte Carlo.
+
+  gauge_equivariant:
+    label: Gauge-equivariant networks
+    weight: 2.5
+    keywords: ["gauge equivariant", "gauge-equivariant", "gauge covariant neural",
+               "gauge-covariant neural", "lattice gauge equivariant",
+               "equivariant neural network*", "equivariant flow*"]
+    needs_context_for: ["equivariant neural network*", "equivariant flow*"]
+    needs_context: lattice_ctx
+    description: >
+      Gauge-equivariant and symmetry-equivariant neural networks for lattice
+      gauge theory.
+
+  importance_sampling:
+    label: Importance sampling
+    weight: 1.5
+    keywords: ["importance sampl*", "effective sample size", "reweighting"]
+    description: >
+      Importance sampling, reweighting and effective sample size for Monte Carlo
+      estimates.
+
+
+  mcmc_acceleration:
+    label: MCMC acceleration
+    weight: 2
+    keywords: ["critical slowing down", "autocorrelation time*", "mixing time*",
+               "topological freezing", "multilevel monte carlo", "multilevel sampl*",
+               "fourier acceleration", "accelerat* mcmc", "accelerat* markov chain*"]
+    description: >
+      Accelerating Markov chains: critical slowing down, autocorrelation times,
+      topological freezing and multilevel methods.
+
+  diffusion_physics:
+    label: Diffusion models for physics
+    weight: 1.5
+    keywords: ["diffusion model*", "score-based generative", "score-based model*",
+               "denoising diffusion", "stochastic interpolant*"]
+    needs_context: physics
+    description: >
+      Diffusion and score-based generative models for sampling physical
+      systems and lattice field configurations.
+
+  neural_is:
+    label: Neural importance sampling
+    weight: 2
+    keywords: ["neural importance sampling", "neural sampler*", "boltzmann generator*",
+               "learned sampler*", "neural variational", "variational autoregressive network*",
+               "neural mcmc", "learned proposal*"]
+    description: >
+      Neural importance sampling, Boltzmann generators and learned samplers
+      that propose configurations for Monte Carlo.
+
+# ---------------------------------------------------------------------------
+# Followed authors (starter list -- edit freely). Matching uses surname plus
+# first initial, so "L. Ya. Glozman" matches "Leonid Glozman".
+followed_authors:
+  - Leonid Glozman
+  - Christian Rohrhofer
+  - Christian B. Lang
+  - Owe Philipsen
+  - Frithjof Karsch
+  - Peter Petreczky
+  - Swagato Mukherjee
+  - Olaf Kaczmarek
+  - Christian Schmidt
+  - Heng-Tong Ding
+  - Sayantan Sharma
+  - David Clarke
+  - Gurtej Kanwar
+  - Phiala Shanahan
+  - Michael Albergo
+  - Denis Boyda
+  - Kim Nicoli
+
+# Collaboration names matched anywhere in the author list.
+followed_collaborations: [HotQCD, FASTSUM, JLQCD, Wuppertal-Budapest]
+
+# ---------------------------------------------------------------------------
+# Seed papers: abstracts are fetched once (cached in data/seeds.json) and used
+# as semantic anchors -- new papers similar to these rank higher.
+# After the first run, check the titles on the Settings page.
+seed_papers:
+  - "2606.15986"   # learned generating functional / flow variance reduction
+  - "1904.12072"   # flow-based generative models for MCMC in lattice field theory
+  - "1902.03191"   # symmetries of spatial meson correlators in high-T QCD
+  - "1908.09552"   # meson screening masses in (2+1)-flavor QCD
+  - "2204.05083"   # chiral spin symmetry and the QCD phase diagram
+
+# ---------------------------------------------------------------------------
+# Semantic similarity.
+#   backend: fastembed (BAAI/bge-small-en-v1.5, runs on CPU in GitHub Actions)
+#            tfidf     (no download; lexical, used automatically as fallback)
+# floor/ceiling: cosine similarities mapped onto the semantic part of the
+# 0-100 score (below floor adds nothing, at ceiling adds the full 30 points).
+semantic:
+  backend: fastembed
+  model: BAAI/bge-small-en-v1.5
+  thresholds:
+    fastembed: {floor: 0.62, ceiling: 0.86}
+    tfidf:     {floor: 0.05, ceiling: 0.40}
+
+# ---------------------------------------------------------------------------
+# Ranking (0-100). Recommended for Me shows papers at or above this score.
+ranking:
+  recommended_threshold: 35
+  followed_author_bonus: 20
+  self_bonus: 30
+
+# ---------------------------------------------------------------------------
+# Optional AI summaries (needs an ANTHROPIC_API_KEY repository secret).
+# Without a key everything else still works; summaries are simply omitted.
+llm:
+  enabled: true
+  model: claude-haiku-5-5
+  briefing_model: claude-haiku-5-5
+  batch_size: 12
+  max_papers_per_day: 120
+
+# ---------------------------------------------------------------------------
+# Archive
+archive:
+  recent_days: 30          # window for Followed Authors and 7-day views
+  author_window_days: 120  # how far back Followed Authors looks

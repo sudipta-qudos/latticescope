@@ -1,0 +1,6 @@
+pyyaml>=6.0
+numpy>=1.26
+scikit-learn>=1.4
+# Semantic similarity (BAAI/bge-small-en-v1.5 on CPU, no PyTorch needed).
+# If this fails to install or download its model, LatticeScope falls back to TF-IDF.
+fastembed>=0.4

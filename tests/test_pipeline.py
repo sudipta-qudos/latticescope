@@ -1,0 +1,103 @@
+"""Offline tests: parse synthetic arXiv RSS, run the full pipeline, check ranking.
+
+Run:  python -m pytest tests/  (or simply: python tests/test_pipeline.py)
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import make_fixtures  # noqa: E402
+from latticescope import feeds, pipeline  # noqa: E402
+from latticescope.config import load_config  # noqa: E402
+from latticescope.textutil import compile_keyword, name_key, normalize  # noqa: E402
+
+
+def _setup():
+    tmp = Path(tempfile.mkdtemp(prefix="latticescope-test-"))
+    make_fixtures.main(str(tmp / "feeds"), end="2026-12-16", n_days=6)
+    cfg_text = (ROOT / "config.yaml").read_text()
+    start, end = cfg_text.index("followed_authors:"), cfg_text.index("# Collaboration names")
+    cfg_text = (cfg_text[:start] + "followed_authors:\n  - Aino Virtanen\n  - Tomás Ferreira\n  - Mei Tanaka\n\n"
+                + cfg_text[end:])
+    (tmp / "config.yaml").write_text(cfg_text)
+    return tmp
+
+
+def test_keyword_syntax():
+    assert compile_keyword("normalizing flow*").search("normalizing flows for sampling")
+    assert compile_keyword("hisq").search("with hisq quarks")
+    assert not compile_keyword("hisq").search("whisqy")
+    assert compile_keyword("screening mass*").search("meson screening masses")
+    assert compile_keyword("su(2)_cs").search(normalize(r"emergent $SU(2)_{\rm CS}$ symmetry"))
+
+
+def test_name_keys():
+    assert name_key("Leonid Ya. Glozman") == ("glozman", "l")
+    assert name_key("L. Glozman") == ("glozman", "l")
+    assert name_key("Glozman, Leonid") == ("glozman", "l")
+    assert name_key("Tomás Ferreira") == ("ferreira", "t")
+
+
+def test_rss_parsing():
+    tmp = _setup()
+    try:
+        day = sorted((tmp / "feeds").glob("2026-*"))[-1]
+        meta, items = feeds.parse_rss((day / "hep-lat.xml").read_bytes(), "hep-lat")
+        assert meta["pub_date"] == day.name
+        assert items and all(i["id"] and i["title"] and i["abstract"] for i in items)
+        assert {"new", "cross"} <= {i["announce"] for i in items}
+        assert all(i["authors"] for i in items)
+        _, empty = feeds.parse_rss((tmp / "feeds" / "weekend" / "hep-lat.xml").read_bytes(), "hep-lat")
+        assert empty == []
+    finally:
+        shutil.rmtree(tmp)
+
+
+def test_pipeline_and_filters():
+    tmp = _setup()
+    try:
+        cfg = load_config(tmp / "config.yaml")
+        for d in sorted((tmp / "feeds").glob("2026-*")):
+            pipeline.run(cfg, feed_dir=str(d), use_llm=False, backend_name="tfidf")
+        pipeline.run(cfg, feed_dir=str(tmp / "feeds" / "weekend"), use_llm=False, backend_name="tfidf")
+
+        days = [json.loads(p.read_text()) for p in sorted((tmp / "data" / "days").glob("*.json"))]
+        assert len(days) == 6
+
+        # only hep-lat is monitored, and every paper in its feed is displayed
+        for d in days:
+            assert set(d["counts"]) == {"hep-lat"}
+            assert all(p["home"] == "hep-lat" and p["relevance"] == "all" for p in d["papers"])
+            assert d["counts"]["hep-lat"]["shown"] == len({p["id"] for p in d["papers"]})
+
+        # ranking: chiral-spin / screening papers beat B-physics and g-2 papers
+        hep = [p for d in days for p in d["papers"]]
+        core = [p["score"] for p in hep if "screening" in p["title"].lower() or "chiral-spin" in p["title"].lower()]
+        other = [p["score"] for p in hep if "B to D*" in p["title"] or "muon g-2" in p["title"]]
+        assert core and other and min(core) > max(other)
+
+        # cross-lists from other archives keep their topic tags
+        assert any(p["announce"] == "cross" and p["topics"] for p in hep)
+
+        for f in ("index.json", "recent.json", "authors.json", "trends.json", "config.json",
+                  "weekly/index.json"):
+            assert (tmp / "data" / f).exists(), f
+        authors = json.loads((tmp / "data" / "authors.json").read_text())
+        assert sum(len(a["papers"]) for a in authors["authors"]) > 0
+    finally:
+        shutil.rmtree(tmp)
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            fn()
+            print("ok", name)
