@@ -82,6 +82,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .nav a[aria-current="page"] { background: var(--sheet); color: var(--ink); box-shadow: inset 3px 0 0 var(--accent); }
 .nav .em { width: 1.3em; text-align: center; font-size: 15px; }
 .nav .count { margin-left: auto; font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; font-weight: 400; }
+.nav .count.badge:not(:empty) { background: var(--accent); color: var(--accent-ink); border-radius: 99px;
+  padding: 0 7px; font-weight: 600; font-size: 12px; line-height: 1.5; }
 .side-foot { margin-top: auto; padding: 16px 8px 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
 
 main { padding: 28px clamp(18px, 4vw, 56px) 80px; min-width: 0; outline: none; }
@@ -127,6 +129,25 @@ h3 { font: 600 15px/1.3 var(--sans); margin: 22px 0 8px; }
 .seg button { border: 0; background: var(--sheet); padding: 5px 10px; cursor: pointer; color: var(--ink-2); }
 .seg button + button { border-left: 1px solid var(--rule-strong); }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+
+/* ---------- days ---------- */
+.days { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 0 0 20px; }
+.day { display: inline-flex; flex-direction: column; align-items: flex-start; padding: 6px 13px; border-radius: 8px;
+  border: 1px solid var(--rule-strong); background: var(--sheet); color: var(--ink); cursor: pointer; line-height: 1.3; text-align: left; }
+.day:hover { border-color: var(--ink-3); }
+.day span:first-child { font-weight: 600; font-size: 14px; }
+.day .n { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.day.on { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
+.day.on .n { color: var(--sheet); opacity: .75; }
+.days select { padding: 0 10px; border-radius: 8px; border: 1px solid var(--rule-strong); background: var(--sheet); min-height: 46px; }
+.days select.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.days-hint { margin: -10px 0 18px; font-size: 13px; color: var(--ink-2); }
+h2 .h-count { font: 600 13px/1 var(--sans); background: var(--accent); color: var(--accent-ink); border-radius: 99px;
+  padding: 3px 8px; vertical-align: middle; margin-left: 4px; }
+@media (max-width: 860px) {
+  .days { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .day, .days select { flex: none; }
+}
 
 /* ---------- the lattice (digest hero) ---------- */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 36px; align-items: center;
@@ -190,7 +211,10 @@ h3 { font: 600 15px/1.3 var(--sans); margin: 22px 0 8px; }
 .p-actions { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 10px 0 0; font-size: 13.5px; align-items: center; }
 .p-actions a, .p-actions button { color: var(--ink-2); background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: none; }
 .p-actions a:hover, .p-actions button:hover { color: var(--ink); text-decoration: underline; }
-.p-actions .save[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
+.p-actions .pin { border: 1px solid var(--rule-strong); border-radius: 6px; padding: 3px 11px; margin-right: 4px;
+  background: var(--sheet); color: var(--ink); font-weight: 500; }
+.p-actions .pin:hover { border-color: var(--ink-3); text-decoration: none; }
+.p-actions .pin[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .p-note { margin-top: 10px; }
 .p-note textarea { width: 100%; max-width: var(--measure); min-height: 64px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--rule-strong); background: var(--sheet); resize: vertical; }
 .lib-flag { color: var(--accent); font-weight: 600; font-size: 13px; }
@@ -317,6 +341,7 @@ table.data th:first-child, table.data td:first-child { text-align: left; }
   .nav a { white-space: nowrap; font-size: 13.5px; padding: 6px 9px; }
   .nav a[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--accent); }
   .nav .count { display: none; }
+  .nav .count.badge:not(:empty) { display: inline; margin-left: 6px; }
   .side-foot { display: none; }
   main { padding-top: 20px; }
   .hero { grid-template-columns: 1fr; padding: 20px; }

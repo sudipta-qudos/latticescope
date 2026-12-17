@@ -5,7 +5,7 @@ new **hep-lat** announcement (new submissions, cross-lists and revised papers),
 ranks every paper for your work, and publishes one page you can bookmark.
 
 Pages: Daily Digest, Recommended for Me, hep-lat, Followed Authors, Revised
-Papers, My Library, Research Trends, Weekly Briefing, Settings.
+Papers, Pinned, Research Trends, Weekly Briefing, Settings.
 
 No server is involved. A GitHub Actions job runs once a day, writes JSON into
 `data/`, commits it, and deploys the static site to GitHub Pages.
@@ -117,7 +117,7 @@ tests/                   synthetic RSS generator and tests
 - **AI summaries** use the Claude API (`llm.model` in the config) and only
   ever see titles and abstracts. Every failure is skipped silently, so the
   page never breaks because of them.
-- **The library is per browser.** Use Export / Import on the My Library page
+- **Pinned papers are kept per browser.** Use Export / Import on the Pinned page
   to move it between devices.
 - GitHub pauses scheduled workflows in repositories with no activity for 60
   days; the daily commits normally keep it active.

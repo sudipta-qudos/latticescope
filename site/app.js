@@ -146,7 +146,7 @@
     if (p.also && p.also.length) meta.push(`<span>also in ${esc(p.also.join(", "))}</span>`);
     if (opts.showDate) meta.push(`<span>${esc(fmtDate(p.date))}</span>`);
     if (p.relevance === "borderline") meta.push(`<span>near-miss (wording similar, no keyword match)</span>`);
-    if (saved && opts.libFlag) meta.push(`<span class="lib-flag">In your library</span>`);
+    if (saved && opts.libFlag) meta.push(`<span class="lib-flag">📌 Pinned by you</span>`);
 
     const topicsList = (p.topics || []).slice(0, 5).map((t) => {
       if (typeof t === "string") {
@@ -173,7 +173,7 @@
     const hasAbsToggle = !compact && p.abstract;
     const absLabel = p.summary && p.summary.tldr ? "Show abstract" : (settings.expandAbstracts ? "Show less" : "Show more");
     const note = opts.note ? `<div class="p-note"><label class="small muted" for="note-${absId}">Note</label>
-        <textarea id="note-${absId}" data-note="${esc(p.id)}" placeholder="Why you saved it, what to check, how it relates to your work">${esc(library[p.id]?.note || "")}</textarea></div>` : "";
+        <textarea id="note-${absId}" data-note="${esc(p.id)}" placeholder="Why you pinned it, what to check, how it relates to your work">${esc(library[p.id]?.note || "")}</textarea></div>` : "";
 
     return `<li class="paper${compact ? " compact" : ""}${read ? " is-read" : ""}" id="p-${esc(p.id)}" data-id="${esc(p.id)}">
       <div class="rel${hot ? " hot" : ""}" data-tip="Relevance ${a.score}/100${a.score !== p.score ? ` (server ${p.score}, plus your boosts)` : ""}">
@@ -186,7 +186,7 @@
         ${topicsList.length ? `<div class="topics">${topicsList.join("")}</div>` : ""}
         ${body}
         <div class="p-actions">
-          <button class="save" data-act="save" aria-pressed="${saved}">${saved ? "★ Saved" : "☆ Save"}</button>
+          <button class="pin" data-act="save" aria-pressed="${saved}" title="${saved ? "Unpin" : "Pin to read later"}">${saved ? "📌 Pinned" : "📌 Pin"}</button>
           ${state.demo ? `<button data-act="demo-link">PDF</button><button data-act="demo-link">HTML</button><button data-act="demo-link">INSPIRE</button><button data-act="demo-link">Copy BibTeX</button>` : `
           <a href="https://arxiv.org/pdf/${esc(p.id)}" target="_blank" rel="noopener">PDF</a>
           <a href="https://arxiv.org/html/${esc(p.id)}" target="_blank" rel="noopener">HTML</a>
@@ -194,7 +194,7 @@
           <button data-act="bib">Copy BibTeX</button>`}
           <button data-act="read" aria-pressed="${read}">${read ? "Mark unread" : "Mark read"}</button>
           ${hasAbsToggle ? `<button data-act="abs" data-target="${absId}">${absLabel}</button>` : ""}
-          ${opts.remove ? `<button data-act="remove">Remove</button>` : ""}
+          ${opts.remove ? `<button data-act="remove">Unpin (done reading)</button>` : ""}
         </div>
         ${note}
       </div>
@@ -272,17 +272,45 @@
     return list.slice().sort((a, b) => adj(b).score - adj(a).score || a.id.localeCompare(b.id));
   }
 
+  // ---- days: "Today", "Yesterday", then dates --------------------------
+  function localISO(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function dayLabel(date) {
+    const now = new Date();
+    const y = new Date(now); y.setDate(now.getDate() - 1);
+    if (date === localISO(now)) return "Today";
+    if (date === localISO(y)) return "Yesterday";
+    return fmtDate(date, { weekday: "short", day: "numeric", month: "short" });
+  }
+  function dayPhrase(date) {
+    const l = dayLabel(date);
+    if (l === "Today") return "today";
+    if (l === "Yesterday") return "yesterday";
+    return `on ${fmtDate(date, { weekday: "long", day: "numeric", month: "long" })}`;
+  }
+  function dayTitle(date) {
+    const l = dayLabel(date);
+    return l === "Today" || l === "Yesterday" ? `${l}, ${longDate(date)}` : longDate(date);
+  }
   function dateBar(route, date) {
     const days = state.index?.days || [];
     if (!days.length) return "";
-    const i = days.findIndex((d) => d.date === date);
-    const opts = days.slice(0, 120).map((d) =>
-      `<option value="${d.date}"${d.date === date ? " selected" : ""}>${esc(fmtDate(d.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))}${d.source === "backfill" ? " (approx.)" : ""}</option>`).join("");
-    return `<div class="datebar" role="group" aria-label="Announcement date">
-      <button class="iconbtn" data-date="${days[i + 1]?.date || ""}" ${days[i + 1] ? "" : "disabled"} aria-label="Previous announcement">‹</button>
-      <select aria-label="Choose announcement" data-route="${route}">${opts}</select>
-      <button class="iconbtn" data-date="${days[i - 1]?.date || ""}" ${i > 0 ? "" : "disabled"} aria-label="Next announcement">›</button>
-    </div>`;
+    const latest = days[0].date;
+    const n = (d) => d.counts?.["hep-lat"]?.total ?? 0;
+    // real daily announcements get buttons; approximate history goes in the menu
+    const recent = days.filter((d) => d.source !== "backfill").slice(0, 7);
+    const rest = days.filter((d) => !recent.includes(d));
+    const chips = recent.map((d) => {
+      const on = d.date === date;
+      return `<button class="day${on ? " on" : ""}" data-param="d=${d.date === latest ? "" : d.date}" aria-pressed="${on}" title="${esc(longDate(d.date))}">
+        <span>${esc(dayLabel(d.date))}</span><span class="n">${plural(n(d), "paper")}</span></button>`;
+    }).join("");
+    const olderOn = rest.some((d) => d.date === date);
+    const older = rest.length ? `<select data-route="${route}" aria-label="Earlier days" class="${olderOn ? "on" : ""}">
+      <option value="">Earlier days</option>${rest.slice(0, 200).map((d) =>
+        `<option value="${d.date}"${d.date === date ? " selected" : ""}>${esc(fmtDate(d.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" }))}${d.source === "backfill" ? " (approx.)" : ""}</option>`).join("")}</select>` : "";
+    return `<div class="days" role="group" aria-label="Choose a day">${chips}${older}</div>`;
   }
 
   function noDataHTML() {
@@ -334,7 +362,7 @@
     const date = params.d || state.index?.latest;
     if (!date) return `<div class="page-head"><h1>Daily Digest</h1></div>${noDataHTML()}`;
     const day = await loadDay(date);
-    if (!day) return `<div class="page-head"><h1>Daily Digest</h1>${dateBar("digest", date)}</div><div class="empty">This day could not be loaded.</div>`;
+    if (!day) return `${dateBar("digest", date)}<div class="empty">This day could not be loaded.</div>`;
     const papers = day.papers;
     const thr = threshold();
     const hep = papers.filter((p) => p.home === "hep-lat").sort((a, b) => a.id.localeCompare(b.id));
@@ -353,32 +381,36 @@
     const savedRevised = papers.filter((p) => isRevised(p) && library[p.id]);
 
     const headline = hepFresh.length
-      ? `${plural(hepFresh.length, "new hep-lat paper")}${hepHot.length ? `, ${hepHot.length} close to your work.` : "."}`
-      : "A quiet day in hep-lat.";
+      ? `${plural(hepFresh.length, "new hep-lat paper")} ${dayPhrase(date)}${hepHot.length ? `, ${hepHot.length} close to your work.` : "."}`
+      : `No new hep-lat papers ${dayPhrase(date)}.`;
     const summary = [
       sec.length ? `${joinAnd(sec.map((s) => `<b>${s.shown}</b> of ${s.total} ${s.cat}`))} papers passed your filters.` : "",
       !sec.length && c["hep-lat"] ? `Includes <b>${c["hep-lat"].cross}</b> cross-listed from other archives; <b>${c["hep-lat"].replace}</b> earlier ${c["hep-lat"].replace === 1 ? "paper was" : "papers were"} revised.` : "",
       followedToday.length ? `<b>${plural(followedToday.length, "paper")}</b> by people you follow.` : "",
-      savedRevised.length ? `<b>${plural(savedRevised.length, "paper")}</b> in your library got a new version.` : "",
+      savedRevised.length ? `<b>${plural(savedRevised.length, "paper")}</b> you pinned got a new version.` : "",
     ].filter(Boolean).join(" ");
 
     const strip = `<div class="secondary-strip">
       ${sec.map((s) => `<a class="strip-card" href="#/${s.cat}?d=${date}"><div class="k">${CAT_EMOJI[s.cat]} ${s.cat}</div><div class="v">${s.shown ? `${plural(s.shown, "relevant paper")}` : "Nothing relevant"} out of ${s.total}</div></a>`).join("")}
-      <a class="strip-card" href="#/revised?d=${date}"><div class="k">🔄 Revised</div><div class="v">${revisedN ? plural(revisedN, "new version") : "No revisions"}${savedRevised.length ? `, ${savedRevised.length} in your library` : ""}</div></a>
+      <a class="strip-card" href="#/revised?d=${date}"><div class="k">🔄 Revised</div><div class="v">${revisedN ? plural(revisedN, "new version") : "No revisions"}${savedRevised.length ? `, ${savedRevised.length} of them pinned by you` : ""}</div></a>
       <a class="strip-card" href="#/authors"><div class="k">👥 Followed authors</div><div class="v">${followedToday.length ? plural(followedToday.length, "paper") + " today" : "None today"}</div></a>
     </div>`;
 
-    return `<div class="page-head" style="margin-bottom:14px">
-        <span class="muted small">Announcement of ${esc(longDate(date))}${day.source === "backfill" ? " (approximated from submission dates)" : ""}</span>
-        ${dateBar("digest", date)}
-      </div>
+    const pinned = Object.values(library).sort((a, b) => (b.savedAt || "").localeCompare(a.savedAt || ""));
+    const pinnedHTML = pinned.length ? `<h2>📌 Pinned to read <span class="h-count">${pinned.length}</span></h2>
+      ${listHTML(pinned.slice(0, 5).map((x) => x.paper), { compact: true, showDate: true, keepRead: true })}
+      ${pinned.length > 5 ? `<p class="small"><a href="#/library">See all ${pinned.length} pinned papers</a></p>` : ""}` : "";
+    return `${dateBar("digest", date)}
+      <p class="days-hint">Each day shows the papers arXiv announced that day. Click a day to see its papers.</p>
       <section class="hero">
         <div>
+          <p class="when">${esc(dayTitle(date))}${day.source === "backfill" ? " (approximated from submission dates)" : ""}</p>
           <h1>${esc(headline)}</h1>
           <p class="summary">${summary}</p>
         </div>
         <div>${latticeSVG(hep, date)}</div>
       </section>
+      ${pinnedHTML}
       ${strip}
       <h2>Read first</h2>
       <p class="filter-note">The number beside each paper is how close it is to your research, from 0 to 100.
@@ -425,7 +457,7 @@
         <button data-param="s=" aria-pressed="${sortMode === "rel"}">Relevance</button>
         <button data-param="s=arxiv" aria-pressed="${sortMode === "arxiv"}">arXiv order</button></div>
       <label><input type="checkbox" data-setting="hideRead" ${settings.hideRead ? "checked" : ""}> Hide papers I've read</label></div>`;
-    const head = `<div class="page-head"><h1>${title}</h1>${dateBar(cat, date)}</div>`;
+    const head = `<div class="page-head"><h1>${title}</h1></div>${dateBar(cat, date)}`;
 
     if (isAllMode(cat)) {
       const tab = ["new", "cross", "revised"].includes(params.t) ? params.t : "all";
@@ -436,7 +468,7 @@
       const label = { all: "All", new: "New", cross: "Cross-lists", revised: "Revised" };
       const tabs = `<div class="tabs" role="tablist">${Object.keys(groups).map((k) =>
         `<button role="tab" aria-selected="${k === tab}" data-param="t=${k === "all" ? "" : k}">${label[k]}<span class="n">${groups[k].length}</span></button>`).join("")}</div>`;
-      return head + `<p class="filter-note">Every paper from this announcement: ${c.new || 0} new, ${c.cross || 0} cross-listed, ${c.replace || 0} revised. Ranked by how close each is to your work.</p>` +
+      return head + `<p class="filter-note">Every hep-lat paper announced ${esc(dayPhrase(date))}: ${c.new || 0} new, ${c.cross || 0} cross-listed, ${c.replace || 0} revised. Ranked by how close each is to your work.</p>` +
         tabs + toolbar + withFacets(groups[tab], params, (list) => listHTML(sorter(list), {
           showCat: false, empty: facetsActive(params) ? FACET_EMPTY : "No papers in this group." }));
     }
@@ -493,13 +525,13 @@
   async function pageRevised(params) {
     const date = params.d || state.index?.latest;
     const head = `<div class="page-head"><div><h1>Revised Papers</h1>
-      <p class="lede">New versions announced on this day: every hep-lat revision${SECONDARY.length ? `, and revisions of ${esc(joinAnd(SECONDARY))} papers that match your interests` : ""}.</p></div>${dateBar("revised", date)}</div>`;
+      <p class="lede">New versions announced on this day: every hep-lat revision${SECONDARY.length ? `, and revisions of ${esc(joinAnd(SECONDARY))} papers that match your interests` : ""}.</p></div></div>${dateBar("revised", date)}`;
     if (!date) return head + noDataHTML();
     const day = await loadDay(date);
     const rev = (day?.papers || []).filter((p) => isRevised(p) && isShown(p));
     const inLib = rev.filter((p) => library[p.id]);
     let html = head;
-    if (inLib.length) html += `<h2>From your library</h2>${listHTML(inLib, { libFlag: true, keepRead: true })}`;
+    if (inLib.length) html += `<h2>📌 Papers you pinned</h2>${listHTML(inLib, { libFlag: true, keepRead: true })}`;
     for (const cat of CATS) {
       const list = sortByAdj(rev.filter((p) => p.home === cat && !library[p.id]));
       if (list.length) html += `<h2>${CAT_EMOJI[cat]} ${cat}</h2>${listHTML(list, { showCat: false })}`;
@@ -513,17 +545,18 @@
     let items = Object.values(library).sort((a, b) => (b.savedAt || "").localeCompare(a.savedAt || ""));
     const total = items.length;
     if (q) items = items.filter((it) => `${it.paper.title} ${(it.paper.authors || []).join(" ")} ${it.note || ""} ${it.paper.id}`.toLowerCase().includes(q));
-    const head = `<div class="page-head"><div><h1>My Library</h1>
-      <p class="lede">${plural(total, "saved paper")}. Saved in this browser; export a copy to move it to another device.</p></div>
+    const head = `<div class="page-head"><div><h1>📌 Pinned</h1>
+      <p class="lede">${total ? `${plural(total, "paper")} waiting for you to read. They stay here until you unpin them.` : "Papers you pin to read later appear here."}
+      They are kept in this browser; use Export to move them to another device.</p></div>
       <div class="toolbar" style="margin:0">
-        <button class="btn" data-act="export-bib" ${total ? "" : "disabled"}>Export BibTeX</button>
-        <button class="btn" data-act="export-json" ${total ? "" : "disabled"}>Export library</button>
-        <label class="btn" style="cursor:pointer">Import library<input type="file" accept="application/json" data-act="import-json" hidden></label>
+        <button class="btn" data-act="export-bib" ${total ? "" : "disabled"}>Export as BibTeX</button>
+        <button class="btn" data-act="export-json" ${total ? "" : "disabled"}>Export pinned list</button>
+        <label class="btn" style="cursor:pointer">Import pinned list<input type="file" accept="application/json" data-act="import-json" hidden></label>
       </div></div>`;
     const search = total ? `<div class="toolbar"><label style="flex:1;max-width:420px">
-      <input type="search" data-act="libsearch" value="${esc(params.q || "")}" placeholder="Search titles, authors, notes" style="width:100%;padding:7px 10px;border-radius:6px;border:1px solid var(--rule-strong);background:var(--sheet)"></label></div>` : "";
-    if (!total) return head + `<div class="empty"><b>Nothing saved yet.</b> Use “☆ Save” on any paper to keep it here with your own notes. Saved papers also get flagged when a new version appears.</div>`;
-    return head + search + listHTML(items.map((it) => it.paper), { note: true, remove: true, showDate: true, keepRead: true, empty: "No saved paper matches that search." });
+      <input type="search" data-act="libsearch" value="${esc(params.q || "")}" placeholder="Search your pinned papers" style="width:100%;padding:7px 10px;border-radius:6px;border:1px solid var(--rule-strong);background:var(--sheet)"></label></div>` : "";
+    if (!total) return head + `<div class="empty"><b>Nothing pinned yet.</b> Click “📌 Pin” on any paper to keep it here to read later, with your own notes. If a pinned paper gets a new version, the Daily Digest tells you.</div>`;
+    return head + search + listHTML(items.map((it) => it.paper), { note: true, remove: true, showDate: true, keepRead: true, empty: "No pinned paper matches that search." });
   }
 
   // ---- charts (single-series bar charts with hover tips and table views)
@@ -688,10 +721,10 @@
           <textarea id="la" data-list="localAuthors" placeholder="e.g. Jane Doe">${esc((settings.localAuthors || []).join("\n"))}</textarea></div>
       </section>
       <section><h2>Your data</h2>
-        <p class="muted">${plural(Object.keys(library).length, "saved paper")}, ${plural(readSet.size, "paper")} marked read.</p>
+        <p class="muted">${plural(Object.keys(library).length, "pinned paper")}, ${plural(readSet.size, "paper")} marked read.</p>
         <div class="toolbar" style="margin:8px 0 0">
-          <button class="btn" data-act="export-json">Export library</button>
-          <label class="btn" style="cursor:pointer">Import library<input type="file" accept="application/json" data-act="import-json" hidden></label>
+          <button class="btn" data-act="export-json">Export pinned list</button>
+          <label class="btn" style="cursor:pointer">Import pinned list<input type="file" accept="application/json" data-act="import-json" hidden></label>
           <button class="btn" data-act="clear-read">Clear read marks</button>
         </div>
       </section>
@@ -731,7 +764,7 @@
     trends: pageTrends, weekly: pageWeekly, settings: pageSettings,
   };
   const TITLES = { digest: "Daily Digest", foryou: "Recommended for Me", authors: "Followed Authors",
-    revised: "Revised Papers", library: "My Library", trends: "Research Trends", weekly: "Weekly Briefing", settings: "Settings" };
+    revised: "Revised Papers", library: "Pinned", trends: "Research Trends", weekly: "Weekly Briefing", settings: "Settings" };
 
   let renderSeq = 0;
   async function render(keepScroll) {
@@ -821,14 +854,15 @@
     switch (t.dataset.act) {
       case "save": {
         if (!p) return;
-        if (library[id]) { delete library[id]; toast("Removed from your library"); }
-        else { library[id] = { paper: snapshot(p), savedAt: new Date().toISOString(), note: "" }; toast("Saved to your library"); }
+        if (library[id]) { delete library[id]; toast("Unpinned"); }
+        else { library[id] = { paper: snapshot(p), savedAt: new Date().toISOString(), note: "" }; toast("Pinned. Find it under 📌 Pinned in the menu."); }
         saveLibrary();
         t.setAttribute("aria-pressed", String(!!library[id]));
-        t.textContent = library[id] ? "★ Saved" : "☆ Save";
+        t.title = library[id] ? "Unpin" : "Pin to read later";
+        t.textContent = library[id] ? "📌 Pinned" : "📌 Pin";
         break;
       }
-      case "remove": if (id && library[id]) { delete library[id]; saveLibrary(); toast("Removed from your library"); render(true); } break;
+      case "remove": if (id && library[id]) { delete library[id]; saveLibrary(); toast("Unpinned"); render(true); } break;
       case "read": {
         if (!id) return;
         if (readSet.has(id)) readSet.delete(id); else readSet.add(id);
@@ -848,8 +882,8 @@
         else { el.classList.add("clamp"); t.textContent = "Show more"; }
         break;
       }
-      case "export-bib": download("latticescope-library.bib", Object.values(library).map((x) => bibtex(x.paper)).join("\n\n") + "\n", "application/x-bibtex"); break;
-      case "export-json": download("latticescope-library.json", JSON.stringify({ version: 1, library, read: Array.from(readSet), settings }, null, 1), "application/json"); break;
+      case "export-bib": download("latticescope-pinned.bib", Object.values(library).map((x) => bibtex(x.paper)).join("\n\n") + "\n", "application/x-bibtex"); break;
+      case "export-json": download("latticescope-pinned.json", JSON.stringify({ version: 1, library, read: Array.from(readSet), settings }, null, 1), "application/json"); break;
       case "demo-link": toast("This is an invented sample paper, so it has no arXiv page. On your real site this opens the paper."); break;
       case "clear-facets": {
         const { route, params } = parseHash();
@@ -887,7 +921,7 @@
         for (const [k, v] of Object.entries(lib)) if (v && v.paper && v.paper.id) { library[k] = v; n++; }
         (obj.read || []).forEach((x) => readSet.add(x));
         saveLibrary(); saveRead(); toast(`Imported ${plural(n, "paper")}`); render(true);
-      } catch (e) { toast("That file isn't a LatticeScope library export"); }
+      } catch (e) { toast("That file isn't a LatticeScope pinned-list export"); }
     }
   });
 
