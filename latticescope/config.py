@@ -44,6 +44,7 @@ class Config:
     followed: list[dict]
     collaborations: list[str]
     self_keys: list[tuple[str, str]]
+    collab_patterns: list = field(default_factory=list)   # [(label, [regex, ...])]
 
     @property
     def profile(self) -> dict:
@@ -116,4 +117,6 @@ def load_config(path: str | Path = "config.yaml") -> Config:
         followed=followed,
         collaborations=list(raw.get("followed_collaborations") or []),
         self_keys=self_keys,
+        collab_patterns=[(label, [compile_keyword(v) for v in (variants or [label])])
+                         for label, variants in (raw.get("collaborations") or {}).items()],
     )

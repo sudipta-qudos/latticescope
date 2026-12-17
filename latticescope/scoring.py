@@ -37,6 +37,12 @@ def match_topic(cfg: Config, topic: Topic, title_n: str, abs_n: str) -> dict | N
             "in_title": bool(in_title), "points": points, "via": "keyword"}
 
 
+def detect_collaborations(cfg: Config, p: dict) -> list[str]:
+    """Collaborations named in a paper's authors, title or abstract."""
+    text = normalize(f"{p.get('title', '')} {p.get('abstract', '')} {' '.join(p.get('authors', []))}")
+    return [label for label, pats in cfg.collab_patterns if any(rx.search(text) for rx in pats)]
+
+
 def followed_matches(cfg: Config, authors: list[str]) -> tuple[list[str], bool]:
     keys = [name_key(a) for a in authors]
     hits = []

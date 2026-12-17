@@ -142,6 +142,7 @@
     if (opts.showCat !== false) meta.push(`<span class="tag cat">${esc(p.home)}</span>`);
     if (isRevised(p)) meta.push(`<span class="tag revised">revised${p.version ? " " + esc(p.version) : ""}</span>`);
     else if (isCross(p)) meta.push(`<span class="tag cross">cross-list</span>`);
+    (p.collabs || []).forEach((c) => meta.push(`<span class="tag collab">${esc(c)}</span>`));
     if (p.also && p.also.length) meta.push(`<span>also in ${esc(p.also.join(", "))}</span>`);
     if (opts.showDate) meta.push(`<span>${esc(fmtDate(p.date))}</span>`);
     if (p.relevance === "borderline") meta.push(`<span>near-miss (wording similar, no keyword match)</span>`);
@@ -199,6 +200,66 @@
       </div>
     </li>`;
   }
+
+  // ---- Topic and Collaboration filters --------------------------------
+  function topicsOf(p) {
+    return (p.topics || []).map((t) => (typeof t === "string"
+      ? { id: t, label: (state.config?.topics || []).find((x) => x.id === t)?.label || t }
+      : { id: t.id, label: t.label }));
+  }
+  function applyFacets(list, params) {
+    return list.filter((p) =>
+      (!params.tp || topicsOf(p).some((t) => t.id === params.tp)) &&
+      (!params.co || (p.collabs || []).includes(params.co)));
+  }
+  function facetsActive(params) { return !!(params.tp || params.co); }
+  function facetsHTML(list, params) {
+    const tCount = new Map(), cCount = new Map(), labels = {};
+    list.forEach((p) => {
+      const seen = new Set();
+      topicsOf(p).forEach((t) => {
+        labels[t.id] = labels[t.id] || t.label;
+        if (!seen.has(t.id)) { seen.add(t.id); tCount.set(t.id, (tCount.get(t.id) || 0) + 1); }
+      });
+      (p.collabs || []).forEach((c) => cCount.set(c, (cCount.get(c) || 0) + 1));
+    });
+    if (params.tp && !tCount.has(params.tp)) {
+      tCount.set(params.tp, 0);
+      labels[params.tp] = (state.config?.topics || []).find((x) => x.id === params.tp)?.label || params.tp;
+    }
+    if (params.co && !cCount.has(params.co)) cCount.set(params.co, 0);
+    const order = state.config?.collaborations || [];
+    const collabs = [...cCount].sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0]));
+    const topics = [...tCount].sort((a, b) => b[1] - a[1] || labels[a[0]].localeCompare(labels[b[0]]));
+    const chip = (key, val, label, n) => {
+      const on = params[key] === val;
+      return `<button class="facet${on ? " on" : ""}" data-param="${key}=${on ? "" : esc(val)}" aria-pressed="${on}"><span>${esc(label)}</span><span class="n">${n}</span></button>`;
+    };
+    return `<aside class="facets" aria-label="Filter papers">
+      <h3>Collaboration</h3>
+      ${collabs.length ? `<div class="facet-list">${collabs.map(([c, n]) => chip("co", c, c, n)).join("")}</div>`
+                       : `<p class="small muted">No collaboration is named in these papers.</p>`}
+      <h3>Topic</h3>
+      ${topics.length ? `<div class="facet-list">${topics.map(([id, n]) => chip("tp", id, labels[id], n)).join("")}</div>`
+                      : `<p class="small muted">None of these papers matched one of your topics.</p>`}
+      ${facetsActive(params) ? `<button class="btn clear" data-act="clear-facets">Clear filters</button>` : ""}
+    </aside>`;
+  }
+  function facetNote(shown, total, params) {
+    if (!facetsActive(params)) return "";
+    const parts = [];
+    if (params.co) parts.push(`from <b>${esc(params.co)}</b>`);
+    if (params.tp) {
+      const lbl = (state.config?.topics || []).find((x) => x.id === params.tp)?.label || params.tp;
+      parts.push(`about <b>${esc(lbl)}</b>`);
+    }
+    return `<p class="filter-note">Showing ${shown} of ${plural(total, "paper")} ${parts.join(" ")}.</p>`;
+  }
+  function withFacets(list, params, render) {
+    const filtered = applyFacets(list, params);
+    return `<div class="with-facets">${facetsHTML(list, params)}<div class="facet-main">${facetNote(filtered.length, list.length, params)}${render(filtered)}</div></div>`;
+  }
+  const FACET_EMPTY = `No paper here matches the selected filters. <button class="linkish" data-act="clear-facets">Clear filters</button>`;
 
   function listHTML(papers, opts = {}) {
     let list = papers;
@@ -330,8 +391,8 @@
     const range = params.r === "7" ? "7" : "1";
     const thr = threshold();
     const seg = `<div class="seg" role="group" aria-label="Time range">
-        <button data-nav="#/foryou" aria-pressed="${range === "1"}">Latest day</button>
-        <button data-nav="#/foryou?r=7" aria-pressed="${range === "7"}">Last 7 announcements</button></div>`;
+        <button data-param="r=" aria-pressed="${range === "1"}">Latest day</button>
+        <button data-param="r=7" aria-pressed="${range === "7"}">Last 7 announcements</button></div>`;
     const head = `<div class="page-head"><div><h1>Recommended for Me</h1>
       <p class="lede">Papers scoring ${thr} or more, by keyword topics, similarity to your seed papers, and followed authors.</p></div>${seg}</div>`;
     if (!state.index?.latest) return head + noDataHTML();
@@ -339,13 +400,15 @@
       const day = await loadDay(state.index.latest);
       const list = sortByAdj((day?.papers || []).filter((p) => isShown(p) && adj(p).score >= thr));
       return head + `<p class="filter-note">Announcement of ${esc(longDate(state.index.latest))}.</p>` +
-        listHTML(list, { empty: `Nothing reached ${thr} in the latest announcement. Lower the threshold in <a href="#/settings">Settings</a> or browse <a href="#/hep-lat">hep-lat</a>.` });
+        withFacets(list, params, (l) => listHTML(l, { empty: facetsActive(params) ? FACET_EMPTY
+          : `Nothing reached ${thr} in the latest announcement. Lower the threshold in <a href="#/settings">Settings</a> or browse <a href="#/hep-lat">hep-lat</a>.` }));
     }
     const recent = await getJSON("data/recent.json");
     const dates = new Set((state.index.days || []).slice(0, 7).map((d) => d.date));
     const list = sortByAdj((recent?.papers || []).filter((p) => dates.has(p.date) && adj(p).score >= thr));
     return head + `<p class="filter-note">${plural(list.length, "paper")} over the last ${dates.size} announcements. Open a title for the abstract.</p>` +
-      listHTML(list, { compact: true, showDate: true, empty: "Nothing above the threshold in this window." });
+      withFacets(list, params, (l) => listHTML(l, { compact: true, showDate: true,
+        empty: facetsActive(params) ? FACET_EMPTY : "Nothing above the threshold in this window." }));
   }
 
   async function pageCategory(cat, params) {
@@ -374,7 +437,8 @@
       const tabs = `<div class="tabs" role="tablist">${Object.keys(groups).map((k) =>
         `<button role="tab" aria-selected="${k === tab}" data-param="t=${k === "all" ? "" : k}">${label[k]}<span class="n">${groups[k].length}</span></button>`).join("")}</div>`;
       return head + `<p class="filter-note">Every paper from this announcement: ${c.new || 0} new, ${c.cross || 0} cross-listed, ${c.replace || 0} revised. Ranked by how close each is to your work.</p>` +
-        tabs + toolbar + listHTML(sorter(groups[tab]), { showCat: false, empty: "No papers in this group." });
+        tabs + toolbar + withFacets(groups[tab], params, (list) => listHTML(sorter(list), {
+          showCat: false, empty: facetsActive(params) ? FACET_EMPTY : "No papers in this group." }));
     }
 
     const shown = all.filter(isShown);
@@ -787,6 +851,13 @@
       case "export-bib": download("latticescope-library.bib", Object.values(library).map((x) => bibtex(x.paper)).join("\n\n") + "\n", "application/x-bibtex"); break;
       case "export-json": download("latticescope-library.json", JSON.stringify({ version: 1, library, read: Array.from(readSet), settings }, null, 1), "application/json"); break;
       case "demo-link": toast("This is an invented sample paper, so it has no arXiv page. On your real site this opens the paper."); break;
+      case "clear-facets": {
+        const { route, params } = parseHash();
+        delete params.tp; delete params.co;
+        const q = new URLSearchParams(params).toString();
+        location.hash = `#/${route}${q ? "?" + q : ""}`;
+        break;
+      }
       case "clear-read": readSet = new Set(); saveRead(); toast("Read marks cleared"); render(true); break;
       case "thr-reset": settings.threshold = null; saveSettings(); render(true); break;
       default: break;

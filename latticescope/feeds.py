@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from .textutil import clean_display, split_authors
+from .textutil import clean_display, detex, split_authors, tidy_tex
 
 log = logging.getLogger("latticescope")
 
@@ -102,7 +102,7 @@ def parse_rss(xml_bytes: bytes, category: str) -> tuple[dict, list[dict]]:
         if _local(it.tag) != "item":
             continue
         title = clean_display(_child_text(it, "title") or "")
-        title = re.sub(r"\s*\(arXiv:[^)]*\)\s*$", "", title)
+        title = tidy_tex(re.sub(r"\s*\(arXiv:[^)]*\)\s*$", "", title))
         link = _child_text(it, "link") or ""
         desc = _child_text(it, "description") or ""
         m = _ID_RE.search(link) or _ID_RE.search(desc)
@@ -119,7 +119,7 @@ def parse_rss(xml_bytes: bytes, category: str) -> tuple[dict, list[dict]]:
         abstract = desc
         if "Abstract:" in desc:
             abstract = desc.split("Abstract:", 1)[1]
-        abstract = clean_display(abstract)
+        abstract = tidy_tex(clean_display(abstract))
         items.append({
             "id": pid,
             "version": version,
@@ -160,14 +160,14 @@ def _parse_atom(xml_bytes: bytes) -> list[dict]:
             elif t == "author":
                 n = _child_text(c, "name")
                 if n:
-                    authors.append(clean_display(n))
+                    authors.append(detex(clean_display(n)))
         published = (_child_text(e, "published") or "")[:10] or None
         out.append({
             "id": m.group(1),
             "version": m.group(2) or "",
-            "title": clean_display(_child_text(e, "title") or ""),
+            "title": tidy_tex(clean_display(_child_text(e, "title") or "")),
             "authors": authors,
-            "abstract": clean_display(_child_text(e, "summary") or ""),
+            "abstract": tidy_tex(clean_display(_child_text(e, "summary") or "")),
             "categories": ([primary] if primary else []) + [c for c in cats if c != primary],
             "primary": primary,
             "published": published,

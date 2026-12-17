@@ -38,7 +38,7 @@ contexts:
         "strong interaction"]
   hot_qcd: [temperature, thermal, "hot ", "finite-t", crossover, deconfin,
             "quark-gluon", qgp, "heavy-ion", "heavy ion", "hadron resonance gas",
-            "chemical potential", "phase diagram", "dense quark", "dense qcd",
+            "chemical potential", "qcd phase diagram", "dense quark", "dense qcd",
             "pseudocritical", "critical end"]
   lattice_ctx: [lattice, gauge, "field theor", qcd, "yang-mills"]
   mc_rescue: ["monte carlo", mcmc, "markov chain", lattice, "importance sampling",
@@ -333,6 +333,34 @@ followed_authors:
 
 # Collaboration names matched anywhere in the author list.
 followed_collaborations: [HotQCD, FASTSUM, JLQCD, Wuppertal-Budapest]
+
+# Collaborations for the Collaboration filter. A paper is tagged when one of
+# the names appears in its authors, title or abstract (so "using MILC HISQ
+# ensembles" counts as MILC). Same keyword syntax as topics.
+collaborations:
+  HotQCD: [hotqcd]
+  MILC: [milc]
+  Fermilab Lattice: ["fermilab lattice"]
+  HPQCD: [hpqcd]
+  RBC/UKQCD: ["rbc/ukqcd", "rbc-ukqcd", "rbc and ukqcd", ukqcd, "rbc collaboration"]
+  BMW: ["bmw collaboration", "budapest-marseille-wuppertal", bmwc]
+  Wuppertal-Budapest: ["wuppertal-budapest", "wb collaboration"]
+  ETMC: [etmc, "etm collaboration", "extended twisted mass"]
+  CLS: ["coordinated lattice simulations", "cls ensemble*", "cls collaboration"]
+  JLQCD: [jlqcd]
+  TWQCD: [twqcd]
+  PACS: ["pacs collaboration", "pacs-cs", "pacs10"]
+  χQCD: ["chi qcd", chiqcd, "χqcd"]
+  FASTSUM: [fastsum]
+  HadSpec: ["hadron spectrum collaboration", hadspec]
+  NPLQCD: [nplqcd]
+  CalLat: [callat]
+  QCDSF: [qcdsf]
+  RQCD: [rqcd]
+  ALPHA: ["alpha collaboration"]
+  OpenLat: [openlat]
+  FLAG: ["flag review", "flavour lattice averaging group", "flavor lattice averaging group"]
+  Lattice Parton: ["lattice parton collaboration", "lpc collaboration"]
 
 # ---------------------------------------------------------------------------
 # Seed papers: abstracts are fetched once (cached in data/seeds.json) and used

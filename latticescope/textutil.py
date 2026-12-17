@@ -32,6 +32,43 @@ def clean_display(text: str) -> str:
     return _WS.sub(" ", text or "").strip()
 
 
+# ----- TeX accents and braces in names, titles and abstracts --------------
+_ACCENT = {"'": "\u0301", "`": "\u0300", "^": "\u0302", '"': "\u0308", "~": "\u0303",
+           "=": "\u0304", ".": "\u0307", "u": "\u0306", "v": "\u030c", "H": "\u030b",
+           "c": "\u0327", "k": "\u0328", "r": "\u030a"}
+_SPECIAL = [("\\ss", "ß"), ("\\ae", "æ"), ("\\AE", "Æ"), ("\\oe", "œ"), ("\\OE", "Œ"),
+            ("\\aa", "å"), ("\\AA", "Å"), ("\\o", "ø"), ("\\O", "Ø"), ("\\l", "ł"),
+            ("\\L", "Ł"), ("\\i", "ı")]
+
+
+def _accent(m: re.Match) -> str:
+    base = "i" if m.group(2) in ("\\i", "\\j") else m.group(2)
+    return unicodedata.normalize("NFC", base + _ACCENT[m.group(1)])
+
+
+def detex(s: str) -> str:
+    """\\'e -> é, {\\"o} -> ö, \\v{s} -> š, \\o -> ø; drops the grouping braces."""
+    if not s or "\\" not in s and "{" not in s:
+        return s
+    s = re.sub(r"\\([\'`^\"~=.])\s*\{?\s*(\\[ij]|[A-Za-z])(?:\s*\})?", _accent, s)
+    s = re.sub(r"\\([uvHckr])\s*\{\s*(\\[ij]|[A-Za-z])\s*\}", _accent, s)
+    s = re.sub(r"\\([uvHckr])\s+([A-Za-z])", _accent, s)
+    for pat, rep in _SPECIAL:
+        s = re.sub(re.escape(pat) + r"(?![A-Za-z])\s?", rep, s)
+    s = re.sub(r"\\(?:textit|textbf|textrm|emph|it|bf|em|rm|tt|sl|sc)(?![A-Za-z])\s*", "", s)
+    return s.replace("{", "").replace("}", "")
+
+
+def tidy_tex(text: str) -> str:
+    """Clean TeX outside $...$ (accents, grouping braces); leave math for KaTeX."""
+    if not text or ("\\" not in text and "{" not in text):
+        return text
+    parts = re.split(r"(?<!\\)\$", text.replace("$$", "$"))
+    if len(parts) % 2 == 0:            # unbalanced $: don't touch math guesses
+        return detex(text) if "$" not in text else text
+    return "$".join(detex(p) if i % 2 == 0 else p for i, p in enumerate(parts))
+
+
 def compile_keyword(kw: str) -> re.Pattern:
     """Compile a config keyword.
 
@@ -88,4 +125,4 @@ def split_authors(creator: str) -> list[str]:
     s = re.sub(r"\s+", " ", creator)
     s = re.sub(r"\([^)]*\)", "", s)                 # drop affiliations
     s = re.sub(r",?\s+and\s+", ", ", s)
-    return [a.strip() for a in s.split(",") if a.strip()]
+    return [detex(a).strip() for a in s.split(",") if a.strip()]

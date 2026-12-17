@@ -17,7 +17,8 @@ sys.path.insert(0, str(ROOT / "tests"))
 import make_fixtures  # noqa: E402
 from latticescope import feeds, pipeline  # noqa: E402
 from latticescope.config import load_config  # noqa: E402
-from latticescope.textutil import compile_keyword, name_key, normalize  # noqa: E402
+from latticescope.scoring import detect_collaborations  # noqa: E402
+from latticescope.textutil import compile_keyword, detex, name_key, normalize, tidy_tex  # noqa: E402
 
 
 def _setup():
@@ -44,6 +45,22 @@ def test_name_keys():
     assert name_key("L. Glozman") == ("glozman", "l")
     assert name_key("Glozman, Leonid") == ("glozman", "l")
     assert name_key("Tomás Ferreira") == ("ferreira", "t")
+
+
+def test_tex_cleanup():
+    assert detex(r"D\'enes Sexty") == "Dénes Sexty"
+    assert detex(r"Ji\v{r}\'i Ho\v{s}ek") == "Jiří Hošek"
+    assert detex(r"S{\o}ren") == "Søren"
+    assert tidy_tex(r"{to the light-cone} at $\mu_{B}/T$") == r"to the light-cone at $\mu_{B}/T$"
+
+
+def test_collaborations():
+    cfg = load_config(ROOT / "config.yaml")
+    p = {"title": "Screening masses", "abstract": "HISQ ensembles of the HotQCD collaboration and MILC",
+         "authors": ["A. B."]}
+    assert detect_collaborations(cfg, p) == ["HotQCD", "MILC"]
+    assert detect_collaborations(cfg, {"title": r"Nucleon from $\chi$QCD", "abstract": "", "authors": []}) == ["χQCD"]
+    assert detect_collaborations(cfg, {"title": "We flag outliers", "abstract": "", "authors": []}) == []
 
 
 def test_rss_parsing():

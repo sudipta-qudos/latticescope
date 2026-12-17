@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 
 from . import llm
+from .scoring import detect_collaborations
+from .textutil import detex, tidy_tex
 
 log = logging.getLogger("latticescope")
 
@@ -32,7 +34,7 @@ def compact(p: dict) -> dict:
         "date": p["date"], "home": p["home"], "announce": p["announce"],
         "score": p["score"], "topics": [t["id"] for t in p.get("topics", [])],
         "followed": p.get("followed", []), "is_self": p.get("is_self", False),
-        "relevance": p.get("relevance", ""),
+        "relevance": p.get("relevance", ""), "collabs": p.get("collabs", []),
     }
 
 
@@ -49,7 +51,21 @@ def _is_shown(p):
 def rebuild(cfg, use_llm: bool = True) -> None:
     data = cfg.data_dir
     day_files = sorted((data / "days").glob("*.json"))
-    days = [d for d in (_read(f) for f in day_files) if d]
+    days = []
+    for f in day_files:
+        d = _read(f)
+        if not d:
+            continue
+        # days archived before the Collaboration filter existed get tagged once
+        # (and their TeX accents / braces cleaned, e.g. D\'enes -> Dénes)
+        if any("collabs" not in p for p in d.get("papers", [])):
+            for p in d["papers"]:
+                p["authors"] = [detex(x) for x in p.get("authors", [])]
+                p["title"] = tidy_tex(p.get("title", ""))
+                p["abstract"] = tidy_tex(p.get("abstract", ""))
+                p["collabs"] = detect_collaborations(cfg, p)
+            _write(f, d)
+        days.append(d)
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
     # ---- index -----------------------------------------------------------
@@ -175,6 +191,7 @@ def rebuild(cfg, use_llm: bool = True) -> None:
                    for t in cfg.topics],
         "followed_authors": [f["name"] for f in cfg.followed],
         "followed_collaborations": cfg.collaborations,
+        "collaborations": [label for label, _ in cfg.collab_patterns],
         "seeds": [{"id": s, "title": (seeds.get(str(s)) or {}).get("title")}
                   for s in cfg.get("seed_papers", default=[]) or []],
         "semantic": {"backend_configured": cfg.get("semantic", "backend"),

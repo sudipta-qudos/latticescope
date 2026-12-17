@@ -11,13 +11,13 @@ from pathlib import Path
 from . import aggregate, feeds, llm
 from .config import Config
 from .embed import get_backend
-from .scoring import best_semantic_topic, relevance_for, score_papers
+from .scoring import best_semantic_topic, detect_collaborations, relevance_for, score_papers
 
 log = logging.getLogger("latticescope")
 
 PUBLIC_FIELDS = ("id", "version", "title", "authors", "abstract", "categories", "announce",
                  "home", "also", "date", "doi", "journal_ref", "score", "sem", "topics",
-                 "followed", "is_self", "relevance", "summary")
+                 "followed", "is_self", "relevance", "summary", "collabs")
 
 
 def _read_json(path: Path, default):
@@ -135,6 +135,8 @@ def process_day(cfg: Config, items_by_feed, date: str, source: str, backend, see
                 use_llm: bool) -> dict:
     papers = merge_items(cfg, items_by_feed)
     info = score_papers(cfg, papers, backend, seeds)
+    for p in papers:
+        p["collabs"] = detect_collaborations(cfg, p)
     select(cfg, papers, backend.name)
     counts = count_feeds(cfg, items_by_feed, papers)
     keep = [p for p in papers if p["relevance"] != ""]

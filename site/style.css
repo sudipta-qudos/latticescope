@@ -85,9 +85,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .side-foot { margin-top: auto; padding: 16px 8px 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
 
 main { padding: 28px clamp(18px, 4vw, 56px) 80px; min-width: 0; outline: none; }
-#view { max-width: 60rem; }
+#view { max-width: 74rem; }
 .demo-banner {
-  max-width: 60rem; margin: 0 0 18px; padding: 10px 14px; border-radius: 8px;
+  max-width: 74rem; margin: 0 0 18px; padding: 10px 14px; border-radius: 8px;
   background: var(--sheet); border: 1px dashed var(--rule-strong); color: var(--ink-2); font-size: 14px;
 }
 
@@ -205,6 +205,31 @@ h3 { font: 600 15px/1.3 var(--sans); margin: 22px 0 8px; }
 details.more { margin-top: 26px; border-top: 1px solid var(--rule); padding-top: 12px; }
 details.more summary { cursor: pointer; color: var(--ink-2); font-weight: 500; }
 .filter-note { font-size: 13.5px; color: var(--ink-2); margin: 0 0 18px; max-width: var(--measure); }
+
+/* ---------- topic & collaboration filters ---------- */
+.with-facets { display: grid; grid-template-columns: minmax(0, 1fr) 256px; gap: 0 40px; align-items: start; }
+.with-facets > .facet-main { grid-column: 1; grid-row: 1; min-width: 0; }
+.with-facets > .facets { grid-column: 2; grid-row: 1; position: sticky; top: 20px;
+  max-height: calc(100vh - 40px); overflow-y: auto; padding: 2px 2px 12px; }
+.facets h3 { font: 600 14px/1.3 var(--sans); margin: 0 0 8px; color: var(--ink); }
+.facets h3 ~ h3 { margin-top: 20px; }
+.facet-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.facet { display: inline-flex; align-items: baseline; gap: 7px; padding: 3px 10px; border-radius: 99px;
+  border: 1px solid var(--rule-strong); background: var(--sheet); color: var(--ink); font-size: 13px;
+  line-height: 1.5; cursor: pointer; text-align: left; }
+.facet:hover { border-color: var(--ink-3); }
+.facet .n { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.facet.on { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
+.facet.on .n { color: var(--sheet); opacity: .75; }
+.facets .clear { margin-top: 18px; }
+.tag.collab { border-color: transparent; background: var(--accent-wash); color: var(--ink); }
+.linkish { background: none; border: 0; padding: 0; color: var(--link); text-decoration: underline; cursor: pointer; font: inherit; }
+@media (max-width: 1100px) {
+  .with-facets { grid-template-columns: minmax(0, 1fr); }
+  .with-facets > .facets { grid-column: 1; grid-row: auto; position: static; max-height: none; overflow: visible;
+    margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+  .with-facets > .facet-main { grid-row: auto; }
+}
 
 /* ---------- authors ---------- */
 .author-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
