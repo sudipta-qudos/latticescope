@@ -190,7 +190,8 @@ def run(cfg: Config, feed_dir: str | None = None, force: bool = False, use_llm: 
     all_items = [it for v in items_by_feed.values() for it in v]
     if not all_items:
         log.info("No announcement in the feeds (weekend or arXiv holiday).")
-        aggregate.rebuild(cfg, use_llm=use_llm)
+        if not (cfg.data_dir / "index.json").exists():
+            aggregate.rebuild(cfg, use_llm=use_llm)
         return None
 
     date = collections.Counter(it["date"] for it in all_items if it["date"]).most_common(1)[0][0]
@@ -199,8 +200,7 @@ def run(cfg: Config, feed_dir: str | None = None, force: bool = False, use_llm: 
         old = _read_json(day_path, {})
         old_ids = {p["id"] for p in old.get("papers", [])}
         if old.get("source") == "rss" and old_ids:
-            log.info("Announcement of %s already processed; use --force to redo.", date)
-            aggregate.rebuild(cfg, use_llm=use_llm)
+            log.info("Announcement of %s already processed; nothing new.", date)
             return date
 
     seeds = load_seeds(cfg, offline=bool(feed_dir))

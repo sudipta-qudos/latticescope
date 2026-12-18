@@ -1,13 +1,13 @@
 name: Update LatticeScope
 
 # arXiv refreshes its RSS feeds at midnight US Eastern (05:00 UTC in winter,
-# 04:00 UTC in summer). The first run picks up the new announcement; the
-# second is a safety net if arXiv was late and does nothing if the day is
-# already archived. Saturdays and Sundays have no announcements.
+# 04:00 UTC in summer). GitHub often starts scheduled runs hours late, so the
+# job checks every hour from 04:07 to 15:07 UTC. The first check after arXiv's
+# refresh archives the new papers; every later check that day finds nothing
+# new and changes nothing. Saturdays and Sundays have no announcements.
 on:
   schedule:
-    - cron: "37 5 * * *"
-    - cron: "37 8 * * *"
+    - cron: "7 4-15 * * *"
   workflow_dispatch:
     inputs:
       backfill_days:
