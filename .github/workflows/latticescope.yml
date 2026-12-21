@@ -1,12 +1,14 @@
 name: Update LatticeScope
 
-# Runs once a day at 14:00 India time (08:30 UTC). arXiv's new list is out by
-# then (it refreshes at midnight US Eastern = 10:30 India time). GitHub can
-# start scheduled runs late when it is busy. Saturdays and Sundays have no
-# new papers, so those runs change nothing.
+# Runs once a day in India time: it starts at 13:45 IST so the new papers are
+# on the site by about 14:00. The time zone is stated explicitly because
+# without it GitHub was starting the job about 6 hours late. arXiv's new list
+# is out by 10:30 IST. Saturdays and Sundays have no new papers, so those
+# runs change nothing.
 on:
   schedule:
-    - cron: "30 8 * * *"
+    - cron: "45 13 * * *"
+      timezone: "Asia/Kolkata"
   workflow_dispatch:
     inputs:
       backfill_days:
