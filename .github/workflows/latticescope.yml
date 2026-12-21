@@ -74,6 +74,7 @@ jobs:
             echo "Nothing new to commit."
           else
             git commit -m "LatticeScope update $(date -u +%F)"
+            git pull --rebase origin main
             git push
           fi
 
@@ -85,4 +86,12 @@ jobs:
         with:
           path: public
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      # GitHub's Pages service sometimes fails for a moment; wait and try once more
+      - name: Wait before retrying the deploy
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
