@@ -183,9 +183,14 @@ def run(cfg: Config, feed_dir: str | None = None, force: bool = False, use_llm: 
                       "rebuilt from the archive; the next scheduled run will try again.")
                 aggregate.rebuild(cfg, use_llm=use_llm)
                 return None
-        _, items = feeds.parse_rss(xml, cat)
+        meta, items = feeds.parse_rss(xml, cat)
         items_by_feed[cat] = items
-        log.info("%-8s %3d items", cat, len(items))
+        log.info("%-8s %3d items (feed dated %s, built %s, %d bytes)", cat, len(items),
+                 meta.get("pub_date"), meta.get("build_date"), len(xml))
+        if not items:
+            # An empty feed is normal on weekends and arXiv holidays; keep the
+            # start of it in the log so a format change would be noticed.
+            log.info("Start of the %s feed:\n%s", cat, xml[:1500].decode("utf-8", "replace"))
 
     all_items = [it for v in items_by_feed.values() for it in v]
     if not all_items:
