@@ -1,17 +1,20 @@
 name: Update LatticeScope
 
 # Goal: today's papers on the site by 14:00 India time (IST).
-# arXiv's new list is out by 10:30 IST. GitHub does not reliably start
-# scheduled runs on time for this repository (they have started about
-# 6 hours late), so there are three start times; whichever runs first after
-# 10:30 IST archives the papers, and the others find nothing new and change
-# nothing (no commit). Saturdays and Sundays have no new papers.
+# arXiv's hep-lat feed is normally ready by 10:30 IST, but on some days it
+# arrives hours late (on 22 Dec 2026 it was empty until about 16:00 IST).
+# GitHub also does not reliably start scheduled runs on time. So there are
+# several start times: the first run after the feed is ready archives the
+# papers, and every other run finds nothing new and changes nothing.
+# Saturdays and Sundays have no new papers.
 on:
   schedule:
     - cron: "45 13 * * *"          # 13:45 IST
       timezone: "Asia/Kolkata"
-    - cron: "15 2 * * *"           # 07:45 IST on time, or 13:45 IST if GitHub runs 6 h late
-    - cron: "15 6 * * *"           # 11:45 IST on time
+    - cron: "15 2 * * *"           # 07:45 IST (or 13:45 IST if GitHub runs 6 h late)
+    - cron: "15 6 * * *"           # 11:45 IST
+    - cron: "45 10 * * *"          # 16:15 IST, in case arXiv's feed was late
+    - cron: "15 13 * * *"          # 18:45 IST, last try of the day
   workflow_dispatch:
     inputs:
       backfill_days:
