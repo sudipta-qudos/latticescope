@@ -1,14 +1,17 @@
 name: Update LatticeScope
 
-# Runs once a day in India time: it starts at 13:45 IST so the new papers are
-# on the site by about 14:00. The time zone is stated explicitly because
-# without it GitHub was starting the job about 6 hours late. arXiv's new list
-# is out by 10:30 IST. Saturdays and Sundays have no new papers, so those
-# runs change nothing.
+# Goal: today's papers on the site by 14:00 India time (IST).
+# arXiv's new list is out by 10:30 IST. GitHub does not reliably start
+# scheduled runs on time for this repository (they have started about
+# 6 hours late), so there are three start times; whichever runs first after
+# 10:30 IST archives the papers, and the others find nothing new and change
+# nothing (no commit). Saturdays and Sundays have no new papers.
 on:
   schedule:
-    - cron: "45 13 * * *"
+    - cron: "45 13 * * *"          # 13:45 IST
       timezone: "Asia/Kolkata"
+    - cron: "15 2 * * *"           # 07:45 IST on time, or 13:45 IST if GitHub runs 6 h late
+    - cron: "15 6 * * *"           # 11:45 IST on time
   workflow_dispatch:
     inputs:
       backfill_days:
