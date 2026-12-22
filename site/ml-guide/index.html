@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML in lattice QCD</title>
+<meta name="claude:search" content="A newcomer's field guide to machine learning in lattice QCD: normalizing flows, stochastic flows, diffusion models, multilevel samplers, learned HMC, flow-based variance reduction, neural control variates, gauge-equivariant networks, inverse problems and reinforcement learning. An interactive lattice-field picture, a chart of reported speed-ups and variance reductions, a searchable timeline of arXiv papers, a reading path and a glossary. Also known as a literature map or review explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0f1a33,#e8ecf6);--mute:light-dark(#4d5873,#a7b0c8);--band:#0b1f4b;--panel:light-dark(#f2f4f9,#0e1a3a);--line:light-dark(#d9deea,#22305a);--acc:#e0115f;--acc2:light-dark(#2b59c3,#7fa2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.08;margin:0}
+h2{font-size:clamp(28px,3.6vw,42px);font-weight:800;margin-bottom:10px}
+h3{font-size:20px;font-weight:700}
+a{color:var(--acc2)}
+.band{padding-block:clamp(32px,4.5vw,68px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--mute);max-width:68ch;margin:0 0 26px}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+button,input{font:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--band);color:#fff}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(36px,5vw,56px);font-weight:800}
+.hero p{color:#c9d3ee;max-width:56ch}
+.hero .sub{font-size:18px;margin:16px 0 22px}
+.nav{display:flex;gap:8px;flex-wrap:nowrap;padding-bottom:4px}
+.nav a{color:#fff;text-decoration:none;border:1px solid #3a5190;border-radius:999px;padding:9px 14px;font-size:14px;white-space:nowrap}
+.nav a:hover{background:#1a3166}
+.fig{background:#0a1838;border:1px solid #22396f;border-radius:14px;padding:16px}
+.fig svg{display:block;width:100%;height:auto;border-radius:6px}
+.fig .ends{display:flex;justify-content:space-between;font-size:13px;color:#aeb9d9;margin:10px 0 2px}
+.fig input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
+.fig .read{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+.fig .read b{font:800 28px "Red Hat Display",sans-serif;color:#fff}
+.fig .read span{font-size:13px;color:#aeb9d9}
+.fig .cap{font-size:14.5px;color:#d7def3;margin:8px 0 0;min-height:3.2em}
+.modes{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.modes button{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid #3a5190;background:transparent;color:#fff;cursor:pointer;font-size:14px}
+.modes button[aria-pressed=true]{background:var(--acc);border-color:var(--acc)}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band hero">
+  <div class="wrap">
+    <div>
+      <h1>Machine learning in lattice QCD, mapped for newcomers</h1>
+      <p class="sub">Since 2019, neural networks have moved from toy models to four-dimensional SU(3) and two-flavour QCD. They now help in three places: generating gauge fields, cutting the noise on observables, and speeding up the Dirac solver. This guide covers each family of methods, what it has actually achieved, and which papers to read first.</p>
+      <nav class="scroll nav" aria-label="Sections">
+        <a href="#problems">Problems</a><a href="#families">Methods</a><a href="#gains">Reported gains</a><a href="#timeline">Papers</a><a href="#path">Reading path</a><a href="#glossary">Glossary</a><a href="#open">Open problems</a>
+      </nav>
+    </div>
+    <figure class="fig" style="margin:0">
+      <div class="modes" role="group" aria-label="Generative picture">
+        <button id="m-flow" aria-pressed="true">Normalizing flow</button>
+        <button id="m-diff" aria-pressed="false">Diffusion</button>
+      </div>
+      <svg id="lat" viewBox="0 0 320 320" role="img" aria-label="A 32 by 32 lattice field morphing from random noise into a correlated field"></svg>
+      <div class="ends"><span id="e0">Prior: independent Gaussian noise</span><span id="e1">Target: correlated field</span></div>
+      <label for="t" style="position:absolute;left:-9999px">Flow time</label>
+      <input id="t" type="range" min="0" max="100" value="55">
+      <div class="read"><b id="corr">0.00</b><span>neighbour correlation of the field, measured live on this picture</span></div>
+      <p class="cap" id="cap"></p>
+    </figure>
+  </div>
+</header>
+
+<style>
+.probs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.probs div{background:var(--bg);padding:20px}
+.probs h3{margin-bottom:8px}
+.probs p{margin:0 0 10px;color:var(--mute);font-size:15.5px}
+.probs .to{font-size:14px;color:var(--ink);border-top:1px solid var(--line);padding-top:10px}
+.probs .to b{color:var(--acc)}
+@media(max-width:980px){.probs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.probs{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="problems">
+  <div class="wrap">
+    <h2>Four bottlenecks that ML is aimed at</h2>
+    <p class="lede">Lattice QCD estimates path integrals by Monte Carlo. Almost every ML idea in the field attacks one of these costs, and the good ones keep the final answer exact by reweighting, accept/reject or bias correction.</p>
+    <div class="probs">
+      <div><h3>Slow sampling</h3><p>Near the continuum limit, HMC configurations decorrelate slowly (critical slowing down), and the topological charge stops changing altogether (topological freezing).</p><p class="to"><b>Aimed at by:</b> normalizing flows, stochastic flows, diffusion, multilevel samplers, learned HMC</p></div>
+      <div><h3>Noisy observables</h3><p>Signal-to-noise falls exponentially with time separation for glueballs, baryons and disconnected loops, so you need huge statistics.</p><p class="to"><b>Aimed at by:</b> flow-based variance reduction, control variates, ML surrogate estimators</p></div>
+      <div><h3>Expensive Dirac solves</h3><p>Inverting the Dirac operator dominates the runtime, and the iteration count blows up at light quark mass and fine spacing.</p><p class="to"><b>Aimed at by:</b> gauge-equivariant neural preconditioners and learned multigrid</p></div>
+      <div><h3>Ill-posed analysis</h3><p>Getting spectral functions (transport, quarkonium at finite T) out of a few noisy Euclidean points is an inverse problem.</p><p class="to"><b>Aimed at by:</b> neural spectral reconstruction, physics-driven learning</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.fam-wrap{background:var(--panel)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px}
+.chips button{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:16px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.card .goal{font-size:13px;color:var(--mute)}
+.card p{margin:0;font-size:15.5px}
+.card .st{font-size:14.5px;background:var(--panel);border-radius:10px;padding:10px 12px}
+.card .st b{color:var(--acc)}
+.card .meter{display:flex;gap:4px;align-items:center;font-size:13px;color:var(--mute)}
+.card .meter i{display:inline-block;width:22px;height:8px;border-radius:4px;background:var(--line)}
+.card .meter i.on{background:var(--acc2)}
+.card .refs{font-size:14px;margin-top:auto;display:flex;flex-wrap:wrap;gap:4px 12px}
+.card .refs a{white-space:nowrap}
+</style>
+<section class="band fam-wrap" id="families">
+  <div class="wrap">
+    <h2>The method families, in plain words</h2>
+    <p class="lede">Each card says what the method does, the largest theory it has been demonstrated on, and the papers to open first. The bar shows how close it is to production lattice QCD: 1 = toy models only, 5 = used at scale.</p>
+    <div class="chips" id="goalchips" role="group" aria-label="Filter by goal"></div>
+    <div class="cards" id="cards"></div>
+  </div>
+</section>
+
+<style>
+.gains{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:clamp(20px,4vw,48px)}
+.rows{display:flex;flex-direction:column;gap:12px}
+.row .lab{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.row .lab span:last-child{font:800 18px "Red Hat Display",sans-serif;white-space:nowrap}
+.row .bar{height:14px;background:var(--panel);border-radius:7px;overflow:hidden;margin:4px 0 2px}
+.row .bar i{display:block;height:100%;border-radius:7px}
+.row small{color:var(--mute);font-size:13px}
+.axis{position:relative;height:28px;color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding-top:6px}
+.axis span{top:6px}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-bottom:16px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.side{background:var(--band);color:#fff;border-radius:14px;padding:22px;align-self:start}
+.side h3{margin-bottom:12px}
+.side .big{font:800 44px/1 "Red Hat Display",sans-serif;color:#fff}
+.side p{color:#c9d3ee;font-size:15px;margin:4px 0 16px}
+.side p:last-child{margin-bottom:0}
+@media(max-width:860px){.gains{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="gains">
+  <div class="wrap">
+    <h2>The largest reported factors come from noise reduction</h2>
+    <p class="lede">These are factors the papers themselves report, on a log scale. They measure different things (variance, solver iterations, total cost), so treat them as orders of magnitude, not a league table. A 10× variance reduction means needing about 10× fewer configurations for the same error bar, before the cost of training. Sampling papers mostly report ESS or autocorrelation times rather than one speed-up factor, so they aren't charted here.</p>
+    <div class="gains">
+      <div>
+        <div class="key" id="gkey"></div>
+        <div class="rows" id="grows"></div>
+        <div class="axis"></div>
+      </div>
+      <aside class="side">
+        <h3>Percentages worth knowing</h3>
+        <div class="big">99.6%</div>
+        <p>Effective sample size of the flow on the 16³×32 Yang–Mills glueball run, reached by volume transfer from a model trained on 4³×32 (2603.02984). On the QCD glueball runs the ESS was 98.5 to 98.8%.</p>
+        <div class="big">~3000</div>
+        <p>A100 GPU-hours to train that non-optimized Yang–Mills model. Training cost is still the main catch.</p>
+        <div class="big">7–38%</div>
+        <p>Cost saved by an early bias-corrected ML estimator on real lattice QCD data (1807.05971). Surrogate observables in full QCD have saved roughly 20% so far, according to the 2026 LQCD@50 review.</p>
+        <div class="big">0.03 fm</div>
+        <p>The finest lattice spacing where stochastic normalizing flows have kept topology sampling ergodic in 4D SU(3) (2610.20747).</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<style>
+.tl{background:var(--panel)}
+.yrs{display:flex;align-items:flex-end;gap:6px;height:180px;margin:6px 0 4px}
+.yr{flex:1;display:flex;flex-direction:column-reverse;height:100%;gap:2px}
+.yr i{display:block;border-radius:3px;width:100%}
+.ylab{display:flex;gap:6px;font-size:13px;color:var(--mute)}
+.ylab span{flex:1;text-align:center}
+.tools{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:26px 0 12px}
+.tools input{flex:1 1 260px;min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
+.tools select{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
+.count{color:var(--mute);font-size:14px}
+#list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:2px;background:var(--line);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+#list li{background:var(--bg);padding:12px 16px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px}
+#list .y{font:800 18px "Red Hat Display",sans-serif;color:var(--mute)}
+#list .t{font-weight:700}
+#list .m{font-size:14px;color:var(--mute)}
+#list .tag{display:inline-block;font-size:12.5px;border-radius:999px;padding:1px 9px;margin-right:6px;color:#fff}
+#list .n{font-size:14.5px;margin-top:2px}
+</style>
+<section class="band tl" id="timeline">
+  <div class="wrap">
+    <h2>From a handful of papers to a crowded 2026</h2>
+    <p class="lede">The bars count the papers in this guide by year, coloured by the problem they attack. It's a curated selection of key papers, not a census of arXiv. Diffusion models and variance reduction account for most of the 2026 growth.</p>
+    <div class="key" id="tkey"></div>
+    <div class="yrs" id="yrs" aria-hidden="true"></div>
+    <div class="ylab" id="ylab"></div>
+    <div class="tools">
+      <label for="q" style="position:absolute;left:-9999px">Search papers</label>
+      <input id="q" type="search" placeholder="Search title, author or arXiv number">
+      <label for="fam" style="position:absolute;left:-9999px">Family</label>
+      <select id="fam"></select>
+      <span class="count" id="count"></span>
+    </div>
+    <ul id="list"></ul>
+  </div>
+</section>
+
+<style>
+.path{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;counter-reset:s}
+.path div{border-top:4px solid var(--band);padding-top:14px}
+:root[data-theme=dark] .path div{border-top-color:var(--acc2)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .path div{border-top-color:var(--acc2)}}
+.path div::before{counter-increment:s;content:"Step " counter(s);font-size:14px;color:var(--acc);font-weight:700}
+.path h3{margin:4px 0 6px}
+.path p{margin:0;font-size:15.5px;color:var(--mute)}
+@media(max-width:860px){.path{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="path">
+  <div class="wrap">
+    <h2>Start with a review, then a tutorial, then the equivariance papers</h2>
+    <p class="lede">This order takes someone who knows HMC but no ML to the current research front in about six papers.</p>
+    <div class="path">
+      <div><h3>Get the map</h3><p>Read <a href="https://arxiv.org/abs/2611.09817">Kanwar, Lawrence, Nada & Shanahan, 2611.09817</a>, the LQCD@50 chapter covering sampling, estimators and solvers. For a shorter version, try <a href="https://arxiv.org/abs/2309.01156">Cranmer et al., 2309.01156</a>.</p></div>
+      <div><h3>Run a flow yourself</h3><p>Work through <a href="https://arxiv.org/abs/2101.08176">Albergo et al., 2101.08176</a>, a tutorial with code for φ⁴ and U(1). Then read the original <a href="https://arxiv.org/abs/1904.12072">1904.12072</a>.</p></div>
+      <div><h3>Add gauge symmetry</h3><p>Read <a href="https://arxiv.org/abs/2003.06413">2003.06413</a> (U(1)) and <a href="https://arxiv.org/abs/2008.05456">2008.05456</a> (SU(N)), which explain how a flow can respect gauge invariance.</p></div>
+      <div><h3>Understand the cost</h3><p><a href="https://arxiv.org/abs/2211.07541">2211.07541</a> explains why flow scaling must be measured, not predicted. <a href="https://arxiv.org/abs/2302.14082">2302.14082</a> covers mode collapse.</p></div>
+      <div><h3>Follow the noise line</h3><p>Read <a href="https://arxiv.org/abs/2401.10874">2401.10874</a> (correlated ensembles), then <a href="https://arxiv.org/abs/2603.02984">2603.02984</a> (variance reduction), then <a href="https://arxiv.org/abs/2606.15986">2606.15986</a> (the learned generating functional).</p></div>
+      <div><h3>See the alternatives</h3><p>Read <a href="https://arxiv.org/abs/2201.08862">2201.08862</a> on stochastic flows, <a href="https://arxiv.org/abs/2502.05504">2502.05504</a> on diffusion and <a href="https://arxiv.org/abs/2302.05419">2302.05419</a> on neural preconditioners.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.gl{background:var(--panel)}
+.gl dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 40px;margin:0}
+.gl dl div{padding:12px 0;border-bottom:1px solid var(--line)}
+.gl dt{font-weight:700}
+.gl dd{margin:2px 0 0;color:var(--mute);font-size:15.5px}
+@media(max-width:760px){.gl dl{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band gl" id="glossary">
+  <div class="wrap">
+    <h2>Glossary</h2>
+    <p class="lede">These terms come up in almost every paper above.</p>
+    <dl id="gloss"></dl>
+  </div>
+</section>
+
+<style>
+.open{background:var(--band);color:#fff}
+.open .lede{color:#c9d3ee}
+.olist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+.olist div{border:1px solid #2c4382;border-radius:12px;padding:18px}
+.olist h3{margin-bottom:6px}
+.olist p{margin:0;color:#c9d3ee;font-size:15.5px}
+.olist a{color:#ff8fb8}
+footer{font-size:14px;color:var(--mute)}
+</style>
+<section class="band open" id="open">
+  <div class="wrap">
+    <h2>Five problems still open</h2>
+    <p class="lede">This is where a new student can still make a mark.</p>
+    <div class="olist">
+      <div><h3>Fermionic operators</h3><p>Flow-based variance reduction works for gluonic insertions. Extending it to quark bilinears such as scalar and vector currents is named as the main next step in <a href="https://arxiv.org/abs/2603.02984">2603.02984</a>.</p></div>
+      <div><h3>Cost at physical volumes</h3><p>Flows have only been shown to pay off on modest lattices. Training costs thousands of GPU-hours, and the net gain ranges from break-even to about 8× depending on the pipeline.</p></div>
+      <div><h3>Exactness for diffusion</h3><p>Diffusion samplers are easy to train, but an exact answer needs reweighting or annealing on top. Global ESS can also mislead, as <a href="https://arxiv.org/abs/2611.11108">2611.11108</a> argues.</p></div>
+      <div><h3>Large-t tails</h3><p>Flows mis-model correlators at large separations, so the reweighting factors add noise. Long-distance and screening correlators are exactly where a better method would matter most.</p></div>
+      <div><h3>Reinforcement learning</h3><p>RL has barely touched lattice QCD. Learned tuning of HMC, solver or measurement schedules is mostly unexplored.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Compiled December 2026 from the arXiv papers linked above. Gains and percentages are quoted as each paper reports them. The paper list is a curated selection of key works, not an exhaustive bibliography.</p>
+  </div>
+</footer>
+
+<script>
+{
+const G={samp:["Sampling","#2b59c3"],noise:["Noise reduction","#e0115f"],solve:["Solvers and actions","#0e9f8a"],anal:["Analysis","#f08a24"],rev:["Reviews","#6b7a99"],rl:["Reinforcement learning","#8b5cf6"]};
+const F={
+rev:{n:"Reviews and starting points",g:"rev"},
+nf:{n:"Normalizing flows",g:"samp"},
+snf:{n:"Stochastic flows and non-equilibrium MC",g:"samp"},
+ms:{n:"Multiscale and multilevel samplers",g:"samp"},
+dm:{n:"Diffusion and score-based models",g:"samp"},
+hmc:{n:"Learned HMC and self-learning MC",g:"samp"},
+vr:{n:"Flow-based variance reduction",g:"noise"},
+cv:{n:"Control variates and ML estimators",g:"noise"},
+eq:{n:"Gauge-equivariant networks: solvers and actions",g:"solve"},
+inv:{n:"Inverse problems and phases",g:"anal"},
+rl:{n:"Reinforcement learning",g:"rl"}};
+
+const C=[
+{f:"nf",lvl:3,d:"A flow learns an invertible map from simple noise to gauge fields, with a Jacobian you can compute exactly. Each sample is independent, and a Metropolis step or reweighting keeps the results exact. In principle this sidesteps critical slowing down and topological freezing.",s:"<b>Reached:</b> 4D SU(3) and N<sub>f</sub>=2 QCD on small lattices. How the cost scales with volume is still the central question.",r:["1904.12072","2003.06413","2008.05456","2207.08945","2305.02402","2211.07541"]},
+{f:"snf",lvl:4,d:"Change the action slowly from an easy theory to the target while alternating ordinary Monte Carlo updates with learned layers. Jarzynski's equality keeps averages exact, and the cost grows gently with volume.",s:"<b>Reached:</b> 4D SU(3) Yang–Mills, with topology sampled ergodically at spacings as fine as 0.03 fm via open-to-periodic boundary evolution.",r:["2201.08862","2412.00200","2510.25704","2610.20747"]},
+{f:"ms",lvl:2,d:"Build the field coarse-to-fine, like inverse renormalization-group or multigrid steps, so each network only learns the physics of one length scale. This is aimed at criticality and large volumes.",s:"<b>Reached:</b> U(1) and SU(3) up to 4D (multiscale flows), and 2D φ⁴ near criticality with a multilevel estimator.",r:["2404.10819","2604.10209","2609.35722","2201.02216"]},
+{f:"dm",lvl:2,d:"Learn the score (the gradient of the log-density) and turn noise into configurations by running a reverse stochastic process. This is closely related to stochastic quantization. Training is simple and stable, but exactness needs reweighting or annealing.",s:"<b>Reached:</b> 2D U(1), SU(2) and U(2). The first 4D SU(3) samplers appeared in 2026.",r:["2309.17082","2502.05504","2601.19552","2605.06134","2610.35792","2607.08505"]},
+{f:"hmc",lvl:2,d:"Keep HMC, but let a network shape the trajectories or supply a cheap effective action for the molecular dynamics. The final accept/reject uses the true action, so results stay exact.",s:"<b>Reached:</b> SU(2) and SU(3) with dynamical fermions on small lattices, including gauge-covariant transformers.",r:["2105.03418","2112.01586","2010.11900","2501.16955","2212.08469"]},
+{f:"vr",lvl:3,d:"Write a correlator or matrix element as a derivative d⟨O⟩/dλ of an action with a source term λQ. A flow maps the λ=0 ensemble onto the λ≠0 one, and the paired difference cancels most of the noise. The learned generating functional extends this to arbitrary N-point functions.",s:"<b>Reached:</b> 4D SU(3) and N<sub>f</sub>=2 QCD on 16³×32, with 10–50× variance reduction, rising past 1000× with the generating functional. Fermionic operators are not covered yet.",r:["2401.10874","2603.02984","2606.15986","2603.00252"]},
+{f:"cv",lvl:3,d:"Subtract a quantity with known zero mean that is correlated with your observable. It can come from Schwinger–Dyson identities or from a neural network. A related idea predicts an expensive observable from cheap ones and corrects the bias on a held-out set.",s:"<b>Reached:</b> neural control variates mostly in 2D scalar theory. Bias-corrected ML has been used on production QCD data with modest savings.",r:["2312.08228","2501.14614","1807.05971","1606.05560","2402.07450","2602.21617"]},
+{f:"eq",lvl:3,d:"These networks commute with local gauge transformations, using L-CNNs and parallel-transport convolutions. They are used as preconditioners for the Dirac solver and to learn fixed-point (classically perfect) gauge actions.",s:"<b>Reached:</b> Wilson-clover QCD. A learned multigrid preconditioner cut outer-solver iterations by about 40× on 8³×16 and transfers to new configurations without retraining.",r:["2012.12901","2302.05419","2304.10438","2602.23840","2401.06481","2504.15870"]},
+{f:"inv",lvl:2,d:"Networks tackle ill-posed reconstructions, such as spectral functions from Euclidean correlators (important for finite-temperature transport). They are also used to find phases and order parameters from configurations.",s:"<b>Reached:</b> mock and real lattice data for spectral functions, and an interpretable phase detection for SU(2).",r:["1905.04305","2501.05580","1705.05582"]},
+{f:"rl",lvl:1,d:"Almost nothing in lattice QCD proper yet. The nearest work trains autoregressive samplers with policy gradients in statistical mechanics, frames Euclidean path integrals as optimal control, and designs Schwinger-model quantum circuits with RL.",s:"<b>Reached:</b> spin models, quantum rotors and quantum-simulation circuits. This is a genuinely open direction.",r:["1809.10606","2602.16176","2006.16269"]}
+];
+
+const P=[
+["2611.09817",2026,"rev","Machine learning for lattice QCD","Kanwar, Lawrence, Nada, Shanahan","LQCD@50 book chapter; the broadest current map"],
+["2309.01156",2023,"rev","Advances in machine-learning-based sampling motivated by lattice QCD","Cranmer, Kanwar, Racanière, Rezende, Shanahan","Nature Reviews Physics"],
+["2202.05838",2022,"rev","Applications of machine learning to lattice quantum field theory","Boyda et al.","Snowmass white paper"],
+["2401.01297",2024,"rev","Flow-based sampling for lattice field theories","Kanwar","Lattice 2023 plenary review"],
+["2101.08176",2021,"rev","Introduction to normalizing flows for lattice field theory","Albergo et al.","Tutorial with code"],
+["2501.05580",2025,"rev","Physics-driven learning for inverse problems in QCD","Aarts, Fukushima, Hatsuda, Ipp, Shi, Wang et al.","Nature Reviews Physics"],
+["0907.5491",2009,"nf","Trivializing maps, the Wilson flow and the HMC algorithm","Lüscher","The pre-ML idea flows build on"],
+["1904.12072",2019,"nf","Flow-based generative models for MCMC in lattice field theory","Albergo, Kanwar, Shanahan","First flow sampler, φ⁴"],
+["2003.06413",2020,"nf","Equivariant flow-based sampling for lattice gauge theory","Kanwar et al.","Gauge-equivariant flows, U(1)"],
+["2008.05456",2020,"nf","Sampling using SU(N) gauge equivariant flows","Boyda et al.","Non-Abelian flows"],
+["2007.07115",2020,"nf","Estimation of thermodynamic observables in lattice field theories with deep generative models","Nicoli et al.","Absolute free energy from flows"],
+["2106.05934",2021,"nf","Flow-based sampling for fermionic lattice field theories","Albergo et al.","Fermions"],
+["2107.00734",2021,"nf","Flow-based sampling for multimodal distributions in lattice field theory","Hackett et al.","Multimodality"],
+["2207.00283",2022,"nf","Learning lattice quantum field theories with equivariant continuous flows","Gerdes, de Haan, Rainone, Bondesan, Cheng","Continuous flows"],
+["2207.08945",2022,"nf","Gauge-equivariant flow models for sampling in lattice field theories with pseudofermions","Abbott et al.","Pseudofermions"],
+["2208.03832",2022,"nf","Sampling QCD field configurations with gauge-equivariant flow models","Abbott et al.","First 4D QCD demonstration"],
+["2211.07541",2022,"nf","Aspects of scaling and scalability for flow-based sampling of lattice QCD","Abbott et al.","How to judge cost"],
+["2212.08469",2022,"hmc","Learning trivializing gradient flows for lattice gauge theories","Bacchio, Kessel, Schaefer, Vaitl","Learned trivializing maps in HMC"],
+["2302.14082",2023,"nf","Detecting and mitigating mode-collapse for flow-based sampling of lattice field theories","Nicoli et al.","Mode collapse"],
+["2305.02402",2023,"nf","Normalizing flows for lattice gauge theory in arbitrary space-time dimension","Abbott et al.","4D SU(3)"],
+["2410.13161",2024,"nf","Non-perturbative trivializing flows for lattice gauge theories","Gerdes, de Haan, Bondesan, Cheng","Trivializing flows"],
+["2201.08862",2022,"snf","Stochastic normalizing flows as non-equilibrium transformations","Caselle, Cellini, Nada, Panero","SNFs = Jarzynski"],
+["2412.00200",2024,"snf","Scaling of stochastic normalizing flows in SU(3) lattice gauge theory","Bulgarelli, Cellini, Nada","First 4D SU(3) SNF"],
+["2510.25704",2025,"snf","Scaling flow-based approaches for topology sampling in SU(3) gauge theory","Bonanno et al.","Topological freezing"],
+["2610.20747",2026,"snf","Ergodic topology sampling toward the continuum with stochastic normalizing flows","Bonanno et al.","Down to a ≈ 0.03 fm"],
+["2201.02216",2022,"ms","Tackling critical slowing down using global correction steps with equivariant flows: the Schwinger model","Finkenrath","Flows as global corrections"],
+["2404.10819",2024,"ms","Multiscale normalizing flows for gauge theories","Abbott et al.","Coarse-to-fine gauge flows"],
+["2503.08918",2025,"ms","Multilevel generative samplers for investigating critical phenomena","Authors on arXiv","Discrete systems"],
+["2604.10209",2026,"ms","Scalable generative sampling and multilevel estimation for lattice field theories near criticality","Singha, Kauffmann, Cellini, Jansen, Nakajima","RG-inspired hierarchy"],
+["2609.35722",2026,"ms","Multilevel plaquette-space sampling for lattice gauge theories with local constraint solves","Authors on arXiv","Plaquette instead of link variables"],
+["2308.12355",2023,"dm","Renormalizing diffusion models","Cotler, Rezchikov","Diffusion as inverse RG"],
+["2309.17082",2023,"dm","Diffusion models as stochastic quantization in lattice field theory","Wang, Aarts, Zhou","Diffusion ↔ stochastic quantization"],
+["2410.19602",2024,"dm","Diffusion models for lattice gauge field simulations","Zhu et al.","2D U(1)"],
+["2502.05504",2025,"dm","Physics-conditioned diffusion models for lattice gauge theory","Zhu, Aarts, Wang, Zhou, Wang","Physics-conditioned sampler"],
+["2601.19552",2026,"dm","Generalizable equivariant diffusion models for non-Abelian lattice gauge theory","Aarts, Habibi, Ipp, Müller, Ranner, Wang, Wang, Zhu","2D U(2), SU(2); PRL"],
+["2602.09045",2026,"dm","Diffusion models for SU(2) lattice gauge theory in two dimensions","Alharazin, Panteleeva, Sun","2D SU(2)"],
+["2605.06134",2026,"dm","Diffusion model for SU(N) gauge theories","Komijani, Marinkovic, Turgut","SU(3) in 2D and 4D"],
+["2607.08505",2026,"dm","Diffusion models for sampling near criticality in lattice field theories","Tan, Aarts, Habibi, Lucini, Wang","Cross-volume transfer"],
+["2610.18863",2026,"dm","Data free training of diffusion models for lattice field theories","Grinwald, Singha, Kahouli, Jansen, Nakajima","Trained from the action alone"],
+["2610.35792",2026,"dm","Annealed sampling of diffusion models in lattice field theory","Kanwar, Vega","Exact sampling with SNF or T-REX"],
+["2611.27821",2026,"dm","Sampling non-abelian lattice gauge theories with diffusion models","Authors on arXiv","2D U(2) and 4D SU(3)"],
+["2611.11108",2026,"dm","Evaluating generative samplers for lattice field theory by scale","Iso, Wang","Why global ESS can mislead"],
+["2105.03418",2021,"hmc","Deep learning Hamiltonian Monte Carlo","Foreman, Jin, Osborn","Learned leapfrog layers"],
+["2112.01586",2021,"hmc","HMC with normalizing flows","Foreman, Izubuchi, Jin, Jin, Osborn, Tomiya","Flows inside HMC"],
+["2010.11900",2020,"hmc","Self-learning Monte Carlo for non-Abelian gauge theory with dynamical fermions","Nagai, Tanaka, Tomiya","Self-learning HMC"],
+["2501.16955",2025,"hmc","CASK: a gauge covariant transformer for lattice gauge theory","Tomiya group","Transformer effective action"],
+["2401.10874",2024,"vr","Applications of flow models to the generation of correlated lattice QCD ensembles","Abbott et al.","Correlated ensembles, Feynman–Hellmann"],
+["2404.11674",2024,"vr","Practical applications of machine-learned flows on gauge fields","Abbott et al.","Proceedings"],
+["2307.15406",2023,"vr","Stochastic automatic differentiation for Monte Carlo processes","Catumba, Ramos, Zaldivar","Exact derivatives of MC averages (not ML)"],
+["2603.00252",2026,"vr","A Monte Carlo estimator of flow fields for sampling and noise problems","Albergo, Kanwar","Flow fields without training"],
+["2603.02984",2026,"vr","Variance reduction in lattice QCD observables via normalizing flows","Abbott, Boyda, Fu, Hackett, Kanwar, Romero-López, Shanahan, Urban","10–60× on glueballs, gluon momentum fraction"],
+["2606.15986",2026,"vr","Learning the generating functional for variance reduction in lattice QCD","Abbott, Fu, Hackett, Kanwar, Romero-López, Shanahan","Up to ~1000× on N-point functions"],
+["1606.05560",2016,"cv","Estimation of matrix trace using machine learning","Yoon","Learned probing vectors"],
+["1807.05971",2018,"cv","Machine learning estimators for lattice QCD observables","Yoon, Bhattacharya, Gupta","Bias-corrected ML, 7–38% saved"],
+["2312.08228",2023,"cv","Leveraging neural control variates for enhanced precision in lattice field theory","Bedaque, Oh","Neural control variates"],
+["2402.07450",2024,"cv","Machine learning mapping of lattice correlated data","Kim, Pederiva, Shindler","Disconnected diagrams"],
+["2501.14614",2025,"cv","Control variates with neural networks","Oh","Extension to gauge theories"],
+["2602.21617",2026,"cv","Machine-learning-based estimation of cumulants of chiral condensate via multi-ensemble reweighting","Choi, Ohno, Tomiya","Tr M⁻ⁿ for critical-point cumulants"],
+["2608.30416",2026,"cv","Bias-corrected machine-learning estimation of chiral condensate cumulants: a retrospective lattice QCD case study","Authors on arXiv","Solver cost projected to ~26%"],
+["2012.12901",2020,"eq","Lattice gauge equivariant convolutional neural networks","Favoni, Ipp, Müller, Schuh","L-CNN"],
+["2302.05419",2023,"eq","Gauge-equivariant neural networks as preconditioners in lattice QCD","Lehner, Wettig","Learned multigrid, ~40× fewer iterations"],
+["2304.10438",2023,"eq","Gauge-equivariant pooling layers for preconditioners in lattice QCD","Lehner, Wettig","Removes critical slowing down in solves"],
+["2602.23840",2026,"eq","A novel gauge-equivariant neural-network architecture for preconditioners in lattice QCD","Pfahler, Knüttel, Lehner, Wettig","No setup cost, volume transfer"],
+["2401.06481",2024,"eq","Machine learning a fixed point action for SU(3) gauge theory with a gauge equivariant CNN","Holland, Ipp, Müller, Wenger","Perfect actions"],
+["2504.15870",2025,"eq","Machine-learned renormalization-group-improved gauge actions","Holland, Ipp, Müller, Wenger","PRL 2026"],
+["1705.05582",2017,"inv","Machine learning of explicit order parameters: from the Ising model to SU(2) lattice gauge theory","Wetzel, Scherzer","Interpretable phase detection"],
+["1905.04305",2019,"inv","Spectral reconstruction with deep neural networks","Kades et al.","Spectral functions"],
+["1809.10606",2018,"rl","Solving statistical mechanics using variational autoregressive networks","Wu, Wang, Zhang","Policy-gradient training"],
+["2006.16269",2020,"rl","Reinforcement learning for digital quantum simulation","Bolens, Heyl","Includes the lattice Schwinger model"],
+["2602.16176",2026,"rl","Reinforcement learning for path integrals in quantum statistical physics","Ichmoukhamedov, Sels","Path integrals as optimal control"]
+];
+const byId=Object.fromEntries(P.map(p=>[p[0],p]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ax=id=>`https://arxiv.org/abs/${id}`;
+
+/* hero lattice */
+const N=32,svg=document.getElementById("lat");
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+const gauss=()=>{let u=0,v=0;while(!u)u=rnd();v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const z=Array.from({length:N*N},gauss),z2=Array.from({length:N*N},gauss);
+const blur=a=>{let b=a.slice();for(let k=0;k<6;k++){const c=b.slice();for(let i=0;i<N;i++)for(let j=0;j<N;j++){let s=0;for(const[di,dj]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]])s+=b[((i+di+N)%N)*N+(j+dj+N)%N];c[i*N+j]=s/5}b=c}return b};
+const norm=a=>{const m=a.reduce((x,y)=>x+y,0)/a.length,sd=Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length);return a.map(x=>(x-m)/sd)};
+const target=norm(blur(z));
+const s=320/N;
+svg.innerHTML=z.map((_,k)=>`<rect x="${(k%N)*s}" y="${Math.floor(k/N)*s}" width="${s+0.3}" height="${s+0.3}"/>`).join("");
+const rects=svg.querySelectorAll("rect");
+const col=v=>{const t=Math.max(-1,Math.min(1,v/2));const a=t<0?[43,89,195]:[224,17,95];const w=[246,247,251];const f=Math.abs(t);return`rgb(${a.map((c,i)=>Math.round(w[i]+(c-w[i])*f)).join(",")})`};
+let mode="flow";
+const caps={flow:[[0.15,"t ≈ 0: pure noise drawn from the prior. Easy to sample, and every site is independent."],[0.6,"Mid-flow: each invertible layer couples neighbouring sites. Because the Jacobian is known, the exact density of every picture is known too."],[1.01,"t = 1: the model density. Reweighting by e^(−S)/q fixes any leftover mismatch, so averages stay exact. ESS measures how good the match is."]],
+diff:[[0.15,"Start of denoising: fresh noise. A diffusion model doesn't need an invertible map; it learns the score ∇log p at each noise level."],[0.6,"Halfway: the reverse SDE removes noise step by step, and structure at large scales appears first."],[1.01,"End: a sample close to the target. Without a known exact density, unbiased results need reweighting or annealing on top."]]};
+const draw=()=>{const t=+document.getElementById("t").value/100;let f;
+if(mode==="flow"){f=z.map((v,k)=>(1-t)*v+t*target[k]);}else{const a=t*t;f=target.map((v,k)=>Math.sqrt(a)*v+Math.sqrt(1-a)*z2[k]);}
+f=norm(f);f.forEach((v,k)=>rects[k].setAttribute("fill",col(v)));
+let c=0;for(let i=0;i<N;i++)for(let j=0;j<N;j++){c+=f[i*N+j]*(f[i*N+(j+1)%N]+f[((i+1)%N)*N+j])/2}
+document.getElementById("corr").textContent=(c/(N*N)).toFixed(2);
+document.getElementById("cap").textContent=caps[mode].find(x=>t<x[0])[1];};
+for(const[id,m]of[["m-flow","flow"],["m-diff","diff"]])document.getElementById(id).addEventListener("click",()=>{mode=m;document.getElementById("m-flow").setAttribute("aria-pressed",m==="flow");document.getElementById("m-diff").setAttribute("aria-pressed",m==="diff");document.getElementById("e0").textContent=m==="flow"?"Prior: independent Gaussian noise":"Noise level high";document.getElementById("e1").textContent=m==="flow"?"Target: correlated field":"Denoised sample";draw()});
+document.getElementById("t").addEventListener("input",draw);
+draw();
+
+/* family cards */
+let goal="all";
+const goals=["all","samp","noise","solve","anal","rl","rev"].filter(g=>g==="all"||C.some(c=>F[c.f].g===g)||g==="rev");
+const chips=document.getElementById("goalchips");
+const drawChips=()=>{chips.innerHTML=goals.filter(g=>g!=="rev").map(g=>`<button data-g="${g}" aria-pressed="${g===goal}">${g==="all"?"All methods":G[g][0]}</button>`).join("")};
+const drawCards=()=>{document.getElementById("cards").innerHTML=C.filter(c=>goal==="all"||F[c.f].g===goal).map(c=>`<article class="card"><span class="goal" style="color:${G[F[c.f].g][1]}">${G[F[c.f].g][0]}</span><h3>${F[c.f].n}</h3><p>${c.d}</p><div class="meter" aria-label="Maturity ${c.lvl} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=c.lvl?"on":""}"></i>`).join("")}<span style="margin-left:6px">maturity ${c.lvl}/5</span></div><p class="st">${c.s}</p><div class="refs">${c.r.map(id=>`<a href="${ax(id)}" title="${esc(byId[id]?byId[id][3]:"")}">${id}</a>`).join("")}</div></article>`).join("")};
+chips.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;goal=b.dataset.g;drawChips();drawCards()});
+drawChips();drawCards();
+
+/* gains */
+const GA=[
+["Learned generating functional: plaquette, Yang–Mills 8³×32",2000,"noise","Up to about 2000×, increasing with model complexity","2606.15986","~2000×"],
+["Learned generating functional: glueball, Yang–Mills 16³×32",1000,"noise","More than three orders of magnitude; signal extended by about 4 timeslices","2606.15986",">1000×"],
+["ML probing vectors for trace estimation",1000,"noise","O(10) learned vectors matched O(10⁴) random ones, on random test matrices rather than QCD","1606.05560","~1000×"],
+["Learned generating functional: glueball, N<sub>f</sub>=2 QCD",100,"noise","More than two orders of magnitude, with about 1000 configurations","2606.15986",">100×"],
+["Flow derivative estimator: glueball, Yang–Mills 16³×32",50,"noise","About 50× across timeslices; signal extended by 2 timeslices","2603.02984","~50×"],
+["Learned multigrid preconditioner, Wilson-clover 8³×16",40,"solve","Outer-solver iteration count gain of about 40","2302.05419","~40×"],
+["Flow derivative estimator: glueball, N<sub>f</sub>=2 QCD",20,"noise","14× with naive pseudofermions, 20× with a pseudofermion flow","2603.02984","14–20×"],
+["Flow derivative estimator: pion gluon momentum fraction",10,"noise","About 10× versus ε-reweighting, at under 2× the cost","2603.02984","~10×"],
+["Bias-corrected ML: chiral condensate cumulants",3.9,"noise","Solver cost projected to about 26% of the standard run; not a timed benchmark","2608.30416","~3.9×"],
+["Bias-corrected ML estimators, production LQCD",1.6,"noise","7–38% cost reduction (shown at the upper end)","1807.05971","1.1–1.6×"]];
+const L=Math.log10(3000);
+document.getElementById("gkey").innerHTML=["noise","solve"].map(g=>`<span style="--c:${G[g][1]}">${G[g][0]}</span>`).join("");
+document.getElementById("grows").innerHTML=GA.map(r=>`<div class="row"><div class="lab"><span>${r[0]}</span><span>${r[5]}</span></div><div class="bar"><i style="width:${Math.max(2,Math.log10(r[1])/L*100)}%;background:${G[r[2]][1]}"></i></div><small>${r[3]} · <a href="${ax(r[4])}">${r[4]}</a></small></div>`).join("");
+document.querySelector("#gains .axis").innerHTML=[1,10,100,1000].map(v=>`<span style="position:absolute;left:${Math.log10(v)/L*100}%;transform:translateX(${v===1?0:-50}%);white-space:nowrap">${v}×</span>`).join("");
+
+/* timeline chart */
+const years=[];for(let y=2016;y<=2026;y++)years.push(y);
+const tg=["samp","noise","solve","anal","rl","rev"];
+document.getElementById("tkey").innerHTML=tg.map(g=>`<span style="--c:${G[g][1]}">${G[g][0]}</span>`).join("");
+const cnt=years.map(y=>tg.map(g=>P.filter(p=>p[1]===y&&F[p[2]].g===g).length));
+const mx=Math.max(...cnt.map(a=>a.reduce((x,y)=>x+y,0)));
+document.getElementById("yrs").innerHTML=cnt.map(a=>`<div class="yr">${a.map((n,i)=>n?`<i style="height:${n/mx*100}%;background:${G[tg[i]][1]}"></i>`:"").join("")}</div>`).join("");
+document.getElementById("ylab").innerHTML=years.map((y,i)=>`<span>${i%2===0||y===2026?"’"+String(y).slice(2):""}<br><b style="color:var(--ink)">${cnt[i].reduce((a,b)=>a+b,0)||""}</b></span>`).join("");
+
+/* paper list */
+const sel=document.getElementById("fam");
+sel.innerHTML=`<option value="all">All families</option>`+Object.entries(F).map(([k,v])=>`<option value="${k}">${esc(v.n)}</option>`).join("");
+const q=document.getElementById("q");
+const rows=()=>P.slice().sort((a,b)=>b[1]-a[1]||b[0].localeCompare(a[0])).filter(p=>(sel.value==="all"||p[2]===sel.value)&&(p.join(" ").toLowerCase().includes(q.value.trim().toLowerCase())));
+const drawList=()=>{const r=rows();document.getElementById("count").textContent=`${r.length} of ${P.length} papers`;
+document.getElementById("list").innerHTML=r.map(p=>`<li><span class="y">${p[1]}</span><div><a class="t" href="${ax(p[0])}">${esc(p[3])}</a><div class="m"><span class="tag" style="background:${G[F[p[2]].g][1]}">${esc(F[p[2]].n)}</span>${esc(p[4])} · arXiv:${p[0]}</div><div class="n">${esc(p[5])}</div></div></li>`).join("")};
+q.addEventListener("input",drawList);sel.addEventListener("change",drawList);drawList();
+addEventListener("claude:export",e=>e.detail.setRows("#list",rows().map(p=>({Year:String(p[1]),Title:p[3],Authors:p[4],Family:F[p[2]].n,arXiv:ax(p[0]),Note:p[5]}))));
+
+/* glossary */
+const GL=[
+["Critical slowing down","As you approach the continuum or a critical point, the autocorrelation time of local Markov-chain updates grows, so each independent sample costs more."],
+["Topological freezing","At fine lattice spacing, HMC almost never changes the topological charge Q, so topological sectors are badly sampled."],
+["Normalizing flow","An invertible neural map f from simple noise to field configurations. Its Jacobian is tractable, so the model density q(U) is known exactly."],
+["Trivializing map","Lüscher's idea: a change of variables that turns the theory into a trivial one. Flows are learned approximations to it."],
+["Gauge equivariance","Transforming the input by a gauge transformation transforms the output the same way. This builds in the symmetry instead of making the network learn it."],
+["Effective sample size (ESS)","ESS = ⟨w⟩²/⟨w²⟩ with reweighting factors w = p/q. A value of 1 means the model is perfect, and the sampling cost scales roughly as 1/ESS."],
+["Reverse KL loss","The usual flow training objective, E_q[log q − log p]. It only needs the action, not data, but it can miss modes."],
+["Mode collapse","The model covers only one of several important regions (such as topological sectors), which biases results in ways that are hard to see."],
+["Pseudofermions","Auxiliary bosonic fields that stochastically represent the fermion determinant det D†D. Flows for QCD must model them too."],
+["Stochastic normalizing flow","Alternates learned deterministic layers with ordinary Monte Carlo updates along a schedule of actions. Jarzynski's equality keeps it exact."],
+["Score / score matching","The score is ∇ log p. Diffusion models learn it at many noise levels and integrate a reverse SDE to generate samples."],
+["Control variate","A quantity with zero expectation value that is correlated with your observable. Subtracting it keeps the mean and lowers the variance."],
+["Feynman–Hellmann","A matrix element equals the derivative of an energy with respect to a coupling λ added to the action. That turns structure calculations into derivative problems."],
+["Derivative trick","A correlator ⟨O Q⟩ − ⟨O⟩⟨Q⟩ equals d⟨O⟩/dλ for an action S − λQ. Flows evaluate that derivative with correlated, low-noise pairs of samples."],
+["Signal-to-noise problem","For many correlators the noise falls more slowly than the signal with Euclidean time. For a nucleon the ratio decays like e^−(M−3m_π/2)t."],
+["Volume transfer","Train on a small lattice, then apply the same local network on a large one. It works because the layers are convolutional and local."]];
+document.getElementById("gloss").innerHTML=GL.map(g=>`<div><dt>${g[0]}</dt><dd>${g[1]}</dd></div>`).join("");
+}
+</script>
+</body>
+</html>
