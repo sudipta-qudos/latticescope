@@ -1,0 +1,10 @@
+name: Peek arXiv CORS (temporary)
+on: workflow_dispatch
+jobs:
+  peek:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in https://rss.arxiv.org/rss/hep-lat "https://export.arxiv.org/api/query?search_query=cat:hep-lat&max_results=1"; do
+            echo "== $u"; curl -sS -D - -o /dev/null -A "LatticeScope/1.0" -H "Origin: https://sudipta-qudos.github.io" "$u" | grep -iE "^(HTTP|access-control|content-type|cache-control)"
+          done
