@@ -1,10 +1,17 @@
-name: Peek arXiv CORS (temporary)
+name: Peek arXiv listing (temporary)
 on: workflow_dispatch
 jobs:
   peek:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for u in https://rss.arxiv.org/rss/hep-lat "https://export.arxiv.org/api/query?search_query=cat:hep-lat&max_results=1"; do
-            echo "== $u"; curl -sS -D - -o /dev/null -A "LatticeScope/1.0" -H "Origin: https://sudipta-qudos.github.io" "$u" | grep -iE "^(HTTP|access-control|content-type|cache-control)"
-          done
+          curl -sS -A "LatticeScope/1.0" https://arxiv.org/list/hep-lat/new -o new.html
+          python3 - <<'PY'
+          import re
+          s=open("new.html",encoding="utf-8").read()
+          print("LEN", len(s))
+          for m in re.finditer(r"Showing new listings for [^<]*|<h3>[^<]*</h3>", s): print("HEAD", m.group(0))
+          i=s.find("<dt>"); print("FIRST_DT_AT", i)
+          print(s[i-600:i+3500])
+          j=s.find("Replacement submissions"); k=s.find("<dt>", j); print("FIRST_REPL_DT"); print(s[k:k+1500])
+          PY
