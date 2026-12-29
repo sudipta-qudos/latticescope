@@ -16,7 +16,7 @@ from pathlib import Path
 from . import aggregate, pipeline
 from .config import load_config
 
-SITE_DATA = ("index.json", "recent.json", "authors.json", "trends.json", "config.json")
+SITE_DATA = ("index.json", "recent.json", "authors.json", "trends.json", "config.json", "status.json")
 
 
 def build_site(cfg, out: Path) -> None:

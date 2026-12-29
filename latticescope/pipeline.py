@@ -166,9 +166,32 @@ def process_day(cfg: Config, items_by_feed, date: str, source: str, backend, see
 
 # ---------------------------------------------------------------------------
 
+def _latest_archived(cfg: Config) -> str | None:
+    days = sorted((cfg.data_dir / "days").glob("*.json"))
+    return days[-1].stem if days else None
+
+
+def _write_status(cfg: Config, **info) -> None:
+    """data/status.json: when arXiv was last checked and what was found.
+    Not committed (see .gitignore) but published with the site, so the
+    dashboard can say "checked at 14:23, nothing new from arXiv yet"."""
+    info.setdefault("latest", _latest_archived(cfg))
+    info["checked_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    _write_json(cfg.data_dir / "status.json", info)
+
+
+def _weekday_feed(meta: dict) -> bool:
+    d = meta.get("pub_date")
+    try:
+        return dt.date.fromisoformat(d).weekday() < 5 if d else True
+    except ValueError:
+        return True
+
+
 def run(cfg: Config, feed_dir: str | None = None, force: bool = False, use_llm: bool = True,
         backend_name: str | None = None) -> str | None:
     items_by_feed: dict[str, list[dict]] = {}
+    status = {"feed_date": None, "feed_items": 0, "list_date": None, "source": None}
     for i, cat in enumerate(cfg.categories):
         if feed_dir:
             xml = (Path(feed_dir) / f"{cat}.xml").read_bytes()
@@ -182,21 +205,44 @@ def run(cfg: Config, feed_dir: str | None = None, force: bool = False, use_llm: 
                 print(f"::warning::Could not reach arXiv for {cat} ({e}). The site was "
                       "rebuilt from the archive; the next scheduled run will try again.")
                 aggregate.rebuild(cfg, use_llm=use_llm)
+                _write_status(cfg, result="error", message=str(e)[:200], **status)
                 return None
         meta, items = feeds.parse_rss(xml, cat)
-        items_by_feed[cat] = items
+        status.update(feed_date=meta.get("pub_date"), feed_items=len(items))
         log.info("%-8s %3d items (feed dated %s, built %s, %d bytes)", cat, len(items),
                  meta.get("pub_date"), meta.get("build_date"), len(xml))
-        if not items:
-            # An empty feed is normal on weekends and arXiv holidays; keep the
-            # start of it in the log so a format change would be noticed.
-            log.info("Start of the %s feed:\n%s", cat, xml[:1500].decode("utf-8", "replace"))
+        if items:
+            status["source"] = "feed"
+        elif _weekday_feed(meta):
+            # The feed is empty on a weekday: arXiv's feed is sometimes hours
+            # late. Its "new" list page is updated on time, so read that.
+            try:
+                page = None
+                if feed_dir:
+                    f = Path(feed_dir) / f"{cat}.html"
+                    page = f.read_bytes() if f.exists() else None
+                else:
+                    time.sleep(feeds.POLITE_DELAY)
+                    page = feeds.fetch_listing(cat)
+                if page:
+                    lmeta, litems = feeds.parse_listing(page, cat)
+                    status["list_date"] = lmeta.get("pub_date")
+                    log.info("%-8s list page: %d items (dated %s)", cat, len(litems), lmeta.get("pub_date"))
+                    if litems and lmeta.get("pub_date") and not (
+                            cfg.data_dir / "days" / f"{lmeta['pub_date']}.json").exists():
+                        log.info("Feed is empty but the list page has a new day; using the list page.")
+                        items, status["source"] = litems, "list page"
+            except Exception as e:  # noqa: BLE001
+                log.warning("Could not read the %s list page: %s", cat, e)
+        items_by_feed[cat] = items
 
     all_items = [it for v in items_by_feed.values() for it in v]
     if not all_items:
-        log.info("No announcement in the feeds (weekend or arXiv holiday).")
+        log.info("No new arXiv list (weekend, arXiv holiday, or not released yet).")
         if not (cfg.data_dir / "index.json").exists():
             aggregate.rebuild(cfg, use_llm=use_llm)
+        already = status.get("list_date") and (cfg.data_dir / "days" / f"{status['list_date']}.json").exists()
+        _write_status(cfg, result="nothing-new" if already else "no-new-list", **status)
         return None
 
     date = collections.Counter(it["date"] for it in all_items if it["date"]).most_common(1)[0][0]
@@ -204,19 +250,22 @@ def run(cfg: Config, feed_dir: str | None = None, force: bool = False, use_llm: 
     if day_path.exists() and not force:
         old = _read_json(day_path, {})
         old_ids = {p["id"] for p in old.get("papers", [])}
-        if old.get("source") == "rss" and old_ids:
+        if old.get("source") in ("rss", "list page") and old_ids:
             log.info("Announcement of %s already processed; nothing new.", date)
+            _write_status(cfg, result="nothing-new", **status)
             return date
 
     seeds = load_seeds(cfg, offline=bool(feed_dir))
     backend = get_backend(backend_name or cfg.get("semantic", "backend", default="fastembed"),
                           cfg.get("semantic", "model"))
-    day = process_day(cfg, items_by_feed, date, "rss", backend, seeds, use_llm)
+    day = process_day(cfg, items_by_feed, date, "rss" if status["source"] == "feed" else "list page",
+                      backend, seeds, use_llm)
     _write_json(day_path, day)
     c = day["counts"]
     log.info("Wrote %s: %s", day_path.name,
              ", ".join(f"{k} {v['shown']}/{v['total']}" for k, v in c.items()))
     aggregate.rebuild(cfg, use_llm=use_llm)
+    _write_status(cfg, result="new", added=date, **status)
     return date
 
 

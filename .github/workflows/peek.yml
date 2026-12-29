@@ -1,9 +1,0 @@
-name: Peek arXiv listing (temporary)
-on: workflow_dispatch
-jobs:
-  peek:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          curl -sS -A "LatticeScope/1.0" https://arxiv.org/list/hep-lat/new -o new.html
-          echo "BEGIN64"; gzip -c new.html | base64 -w0; echo; echo "END64"

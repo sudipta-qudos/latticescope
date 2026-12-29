@@ -113,6 +113,58 @@ def test_pipeline_and_filters():
         shutil.rmtree(tmp)
 
 
+LISTING = """<h3>Showing new listings for Tuesday, 22 December 2026</h3>
+<dl id='articles'>
+<h3>New submissions (showing 1 of 1 entries)</h3>
+<dt><a href ="/abs/0000.20001" title="Abstract" id="0000.20001">arXiv:0000.20001</a>
+ [<a href="https://arxiv.org/html/0000.20001v1">html</a>]</dt>
+<dd><div class='meta'>
+<div class='list-title mathjax'><span class='descriptor'>Title:</span> Meson screening masses with HISQ at $N_\\tau=16$</div>
+<div class='list-authors'><a href="x">D\\'enes Sample</a>, <a href="y">Mei Tanaka</a></div>
+<div class='list-subjects'><span class='descriptor'>Subjects:</span> <span class="primary-subject">High Energy Physics - Lattice (hep-lat)</span>; Nuclear Theory (nucl-th)</div>
+<p class='mathjax'>We compute spatial screening masses with the HotQCD collaboration ensembles.</p>
+</div></dd>
+<h3>Cross submissions (showing 1 of 1 entries)</h3>
+<dt><a href ="/abs/0000.20002" title="Abstract" id="0000.20002">arXiv:0000.20002</a> (cross-list from hep-ph)</dt>
+<dd><div class='meta'>
+<div class='list-title mathjax'><span class='descriptor'>Title:</span> A cross-listed paper</div>
+<div class='list-authors'><a href="z">A. Author</a></div>
+<div class='list-subjects'><span class='descriptor'>Subjects:</span> <span class="primary-subject">High Energy Physics - Phenomenology (hep-ph)</span>; High Energy Physics - Lattice (hep-lat)</div>
+<p class='mathjax'>Abstract text.</p>
+</div></dd>
+</dl>"""
+
+
+def test_listing_parser():
+    meta, items = feeds.parse_listing(LISTING.encode(), "hep-lat")
+    assert meta["pub_date"] == "2026-12-22"
+    assert [i["announce"] for i in items] == ["new", "cross"]
+    assert items[0]["version"] == "v1" and items[0]["authors"][0] == "Dénes Sample"
+    assert items[1]["categories"][:2] == ["hep-ph", "hep-lat"]
+
+
+def test_listing_fallback_when_feed_is_empty():
+    tmp = _setup()
+    try:
+        cfg = load_config(tmp / "config.yaml")
+        d = tmp / "late"
+        d.mkdir()
+        (d / "hep-lat.xml").write_text(make_fixtures.RSS_HEAD.format(
+            cat="hep-lat", pub="Tue, 22 Dec 2026 00:00:00 -0500",
+            build="Tue, 22 Dec 2026 05:00:00 +0000") + "  </channel>\n</rss>\n")
+        (d / "hep-lat.html").write_text(LISTING)
+        assert pipeline.run(cfg, feed_dir=str(d), use_llm=False, backend_name="tfidf") == "2026-12-22"
+        day = json.loads((tmp / "data" / "days" / "2026-12-22.json").read_text())
+        assert day["source"] == "list page" and len(day["papers"]) == 2
+        status = json.loads((tmp / "data" / "status.json").read_text())
+        assert status["result"] == "new" and status["source"] == "list page"
+        # running again finds nothing new and says so
+        pipeline.run(cfg, feed_dir=str(d), use_llm=False, backend_name="tfidf")
+        assert json.loads((tmp / "data" / "status.json").read_text())["result"] == "nothing-new"
+    finally:
+        shutil.rmtree(tmp)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import email.utils
+import html as _html
 import logging
 import re
 import time
@@ -16,6 +17,7 @@ from .textutil import clean_display, detex, split_authors, tidy_tex
 log = logging.getLogger("latticescope")
 
 RSS_URL = "https://rss.arxiv.org/rss/{cat}"
+LIST_URL = "https://arxiv.org/list/{cat}/new"
 API_URL = "https://export.arxiv.org/api/query"
 USER_AGENT = "LatticeScope/1.0 (personal arXiv reading dashboard)"
 POLITE_DELAY = 3.5  # seconds between requests (arXiv API terms ask for >= 3 s)
@@ -134,6 +136,74 @@ def parse_rss(xml_bytes: bytes, category: str) -> tuple[dict, list[dict]]:
             "feed": category,
         })
     return meta, items
+
+
+# ---------------------------------------------------------------------------
+# arXiv's "new" list page -- fallback when the RSS feed is late or empty.
+# The page is updated at arXiv's announcement time (20:00 US Eastern), the
+# feed only at midnight Eastern, and on some days the feed stays empty for
+# hours although the list is out.
+
+_MONTHS = {m: i for i, m in enumerate(
+    ["january", "february", "march", "april", "may", "june", "july", "august",
+     "september", "october", "november", "december"], 1)}
+_SECTION = re.compile(r"<h3>\s*(New submissions|Cross submissions|Cross-lists|"
+                      r"Replacement submissions|Replacements)[^<]*</h3>", re.I)
+
+
+def _text(fragment: str) -> str:
+    return clean_display(_html.unescape(re.sub(r"<[^>]+>", " ", fragment or "")))
+
+
+def _div(block: str, cls: str) -> str:
+    m = re.search(r"<div class=['\"]" + re.escape(cls) + r"[^'\"]*['\"]>(.*?)</div>", block, re.S)
+    return m.group(1) if m else ""
+
+
+def fetch_listing(category: str) -> bytes:
+    return http_get(LIST_URL.format(cat=category))
+
+
+def parse_listing(html_bytes: bytes, category: str) -> tuple[dict, list[dict]]:
+    """Parse https://arxiv.org/list/<cat>/new into the same item format as
+    parse_rss. The date is the one in "Showing new listings for ..."."""
+    s = html_bytes.decode("utf-8", "replace")
+    date = None
+    m = re.search(r"Showing new listings for\s+\w+,\s+(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})", s)
+    if m and m.group(2).lower() in _MONTHS:
+        date = dt.date(int(m.group(3)), _MONTHS[m.group(2).lower()], int(m.group(1))).isoformat()
+    marks = [(x.start(), x.group(1).lower()) for x in _SECTION.finditer(s)]
+    items = []
+    for k, (pos, name) in enumerate(marks):
+        end = marks[k + 1][0] if k + 1 < len(marks) else len(s)
+        kind = "new" if name.startswith("new") else "cross" if name.startswith("cross") else "replace"
+        for dt_html, dd_html in re.findall(r"<dt>(.*?)</dt>\s*<dd>(.*?)</dd>", s[pos:end], re.S):
+            idm = re.search(r'href\s*=\s*"/abs/([^"]+)"', dt_html)
+            im = _ID_RE.search(idm.group(1)) if idm else None
+            if not im:
+                continue
+            pid = im.group(1)
+            vm = re.search(re.escape(pid) + r"(v\d+)", dt_html)
+            title = _text(re.sub(r"<span class=['\"]descriptor['\"]>.*?</span>", "", _div(dd_html, "list-title"), flags=re.S))
+            authors = [_text(a) for a in re.findall(r"<a[^>]*>(.*?)</a>", _div(dd_html, "list-authors"), re.S)]
+            subjects = _text(_div(dd_html, "list-subjects")).replace("Subjects:", "")
+            codes = re.findall(r"\(([a-z\-]+(?:\.[A-Za-z\-]+)?)\)", subjects)
+            primary = codes[0] if codes else category
+            am = re.search(r"<p class=['\"]mathjax['\"]>(.*?)</p>", dd_html, re.S)
+            announce = kind
+            if kind == "replace" and primary != category:
+                announce = "replace-cross"
+            jref = _text(_div(dd_html, "list-journal-ref")).replace("Journal-ref:", "").strip() or None
+            items.append({
+                "id": pid, "version": vm.group(1) if vm else "",
+                "title": tidy_tex(title),
+                "authors": [detex(a) for a in authors if a],
+                "abstract": tidy_tex(_text(am.group(1))) if am else "",
+                "categories": codes or [category],
+                "announce": announce, "date": date, "doi": None, "journal_ref": jref,
+                "feed": category,
+            })
+    return {"category": category, "pub_date": date, "build_date": None}, items
 
 
 # ---------------------------------------------------------------------------

@@ -57,7 +57,7 @@
     return jsonCache[path];
   }
   const loadDay = (d) => (d ? getJSON(`data/days/${d}.json`) : Promise.resolve(null));
-  const state = { index: null, config: null, byId: new Map(), demo: false };
+  const state = { index: null, config: null, status: null, byId: new Map(), demo: false };
 
   function threshold() {
     if (settings.threshold != null) return settings.threshold;
@@ -293,6 +293,31 @@
     const l = dayLabel(date);
     return l === "Today" || l === "Yesterday" ? `${l}, ${longDate(date)}` : longDate(date);
   }
+  // ---- "last checked" note: proof the daily check is running --------------
+  function checkedPhrase() {
+    const s = state.status;
+    if (!s || !s.checked_at) return "";
+    const when = new Date(s.checked_at);
+    const t = when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    const day = localISO(when) === localISO(new Date()) ? "today" : fmtDate(localISO(when));
+    return `${day} at ${t}`;
+  }
+  function statusHTML() {
+    const s = state.status;
+    if (!s || !s.checked_at) return "";
+    const latest = state.index?.latest;
+    const when = checkedPhrase();
+    if (s.result === "error") {
+      return `<p class="status-line">LatticeScope couldn't reach arXiv ${esc(when)}. It tries again every hour, so there is nothing you need to do.</p>`;
+    }
+    if (latest && latest === localISO(new Date())) {
+      return `<p class="status-line ok">✓ Today's papers are in. LatticeScope last checked arXiv ${esc(when)}.</p>`;
+    }
+    const since = latest ? fmtDate(latest, { weekday: "long", day: "numeric", month: "long" }) : "";
+    return `<p class="status-line">LatticeScope last checked arXiv ${esc(when)}. arXiv has not released a new hep-lat list${since ? ` since ${esc(since)}` : ""}.
+      LatticeScope checks every hour, so new papers appear here as soon as arXiv publishes them. Weekends and arXiv holidays have none.</p>`;
+  }
+
   function dateBar(route, date) {
     const days = state.index?.days || [];
     if (!days.length) return "";
@@ -360,7 +385,7 @@
   // ------------------------------------------------------------------ pages
   async function pageDigest(params) {
     const date = params.d || state.index?.latest;
-    if (!date) return `<div class="page-head"><h1>Daily Digest</h1></div>${noDataHTML()}`;
+    if (!date) return `<div class="page-head"><h1>Daily Digest</h1></div>${statusHTML()}${noDataHTML()}`;
     const day = await loadDay(date);
     if (!day) return `${dateBar("digest", date)}<div class="empty">This day could not be loaded.</div>`;
     const papers = day.papers;
@@ -400,7 +425,7 @@
     const pinnedHTML = pinned.length ? `<h2>📌 Pinned to read <span class="h-count">${pinned.length}</span></h2>
       ${listHTML(pinned.slice(0, 5).map((x) => x.paper), { compact: true, showDate: true, keepRead: true })}
       ${pinned.length > 5 ? `<p class="small"><a href="#/library">See all ${pinned.length} pinned papers</a></p>` : ""}` : "";
-    return `${dateBar("digest", date)}
+    return `${statusHTML()}${dateBar("digest", date)}
       <p class="days-hint">Each day shows the papers arXiv announced that day. Click a day to see its papers.</p>
       <section class="hero">
         <div>
@@ -969,8 +994,9 @@
   // -------------------------------------------------------------------- boot
   async function boot() {
     applyTheme();
-    const [index, config, demo] = await Promise.all([
-      getJSON("data/index.json"), getJSON("data/config.json"), getJSON("data/demo.json")]);
+    const [index, config, demo, status] = await Promise.all([
+      getJSON("data/index.json"), getJSON("data/config.json"), getJSON("data/demo.json"), getJSON("data/status.json")]);
+    state.status = status;
     state.index = index || { days: [] };
     state.config = config || {};
     rebuildFollowKeys();
@@ -989,9 +1015,10 @@
     });
     if (demo && demo.message) { state.demo = true; const b = $("#demo-banner"); b.textContent = demo.message; b.hidden = false; }
     const gen = index?.generated_at ? new Date(index.generated_at) : null;
-    $("#side-foot").innerHTML = gen
-      ? `Updated ${esc(gen.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}.<br>Source: arXiv RSS for ${esc(joinAnd(CATS))}.`
-      : "Waiting for the first update.";
+    $("#side-foot").innerHTML = state.status?.checked_at
+      ? `Checked arXiv ${esc(checkedPhrase())}.<br>Checks every hour.`
+      : gen ? `Updated ${esc(gen.toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }))}.`
+        : "Waiting for the first update.";
     window.addEventListener("hashchange", () => render(false));
     render(false);
   }
